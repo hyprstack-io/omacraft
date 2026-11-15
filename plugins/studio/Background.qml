@@ -14,7 +14,11 @@ import qs.Ui
 // clonedFrom slot is taken by omarchy.menu, so install.sh lists
 // omarchy.background in disabledPlugins itself. On top of the stock renderer:
 //
-//   - selectable transitions, duration, easing, direction and origin
+//   - selectable transitions, swww's among them (simple, left/right/top/
+//     bottom, wipe at an angle, wave, grow, center, any, outer), with
+//     duration, easing or a cubic bezier, angle, origin, wave size, edge
+//     softness, blind count and dissolve block size. The reveal shapes live
+//     in TransitionMask.qml, which OmaCraft's preview loads too.
 //   - fill styles: crop, fit, stretch, center, tile
 //   - the auto-change timer that calls `hyprskin next`
 //
@@ -36,13 +40,21 @@ Item {
   property var settings: ({})
   readonly property var transitionSettings: settings.transition || {}
   readonly property var transitionTypes: [
-    "fade", "slant", "wipe", "grow", "outer", "blinds", "slide", "push", "zoom", "blur"
+    "simple", "fade", "left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "any", "outer",
+    "slant", "blinds", "dissolve", "slide", "push", "zoom", "blur"
   ]
   readonly property string configuredTransition: String(transitionSettings.type || "grow")
   readonly property int transitionDuration: Math.max(0, Number(transitionSettings.duration) || 900)
   readonly property string easingName: String(transitionSettings.easing || "InOutCubic")
   readonly property string direction: String(transitionSettings.direction || "left")
   readonly property string origin: String(transitionSettings.position || "center")
+  // swww's defaults where swww has the option.
+  readonly property var angleSetting: transitionSettings.angle
+  readonly property var waveSetting: transitionSettings.wave || [120, 36]
+  readonly property real softness: Math.max(0, Math.min(1, Number(transitionSettings.softness) || 0))
+  readonly property int blindCount: Math.max(2, Math.min(60, Number(transitionSettings.blinds) || 14))
+  readonly property real blockSize: Math.max(4, Math.min(400, Number(transitionSettings.block) || 48))
+  readonly property var bezierPoints: parseBezier(transitionSettings.bezier)
   readonly property string fillName: String(settings.fill || "crop")
   readonly property color fillColor: settings.fillColor ? settings.fillColor : Commons.Color.background
   readonly property int rotationMinutes: Math.max(0, Number((settings.rotation || {}).interval) || 0)
@@ -52,8 +64,11 @@ Item {
   property string activeDirection: "left"
   property real originX: 0.5
   property real originY: 0.5
+  property real activeAngle: 0
+  property int dissolveSeed: 0
 
-  readonly property bool usesMask: ["slant", "wipe", "grow", "outer", "blinds"].indexOf(activeTransition) !== -1
+  readonly property bool usesMask: ["left", "right", "top", "bottom", "wipe", "wave", "grow", "center", "any",
+                                    "outer", "slant", "blinds", "dissolve"].indexOf(activeTransition) !== -1
   readonly property bool movesOld: activeTransition === "push" || activeTransition === "zoom"
 
   function fillMode(name) {
@@ -66,7 +81,17 @@ Item {
     }
   }
 
+  // "x1,y1,x2,y2" as a cubic bezier for easing.bezierCurve; swww's default.
+  function parseBezier(value) {
+    var parts = String(value || ".54,0,.34,.99").split(",").map(Number)
+    if (parts.length !== 4 || parts.some(isNaN)) parts = [0.54, 0, 0.34, 0.99]
+    parts[0] = Math.max(0, Math.min(1, parts[0]))
+    parts[2] = Math.max(0, Math.min(1, parts[2]))
+    return [parts[0], parts[1], parts[2], parts[3], 1, 1]
+  }
+
   function easingType(name) {
+    if (name === "Bezier") return Easing.BezierSpline
     var map = {
       "Linear": Easing.Linear, "InOutQuad": Easing.InOutQuad, "InOutCubic": Easing.InOutCubic,
       "OutCubic": Easing.OutCubic, "OutQuint": Easing.OutQuint, "OutExpo": Easing.OutExpo,
@@ -79,7 +104,8 @@ Item {
   function originPoint(name) {
     var points = {
       "center": [0.5, 0.5], "top-left": [0, 0], "top-right": [1, 0],
-      "bottom-left": [0, 1], "bottom-right": [1, 1], "top": [0.5, 0], "bottom": [0.5, 1]
+      "bottom-left": [0, 1], "bottom-right": [1, 1], "top": [0.5, 0], "bottom": [0.5, 1],
+      "left": [0, 0.5], "right": [1, 0.5]
     }
     if (name === "random") return [Math.random(), Math.random()]
     return points[name] || points.center
@@ -92,9 +118,17 @@ Item {
     activeTransition = type
     var dirs = ["left", "right", "up", "down"]
     activeDirection = direction === "random" ? dirs[Math.floor(Math.random() * dirs.length)] : direction
-    var p = originPoint(origin)
+    // center and any are grow from the middle and from anywhere, as in swww.
+    var p = type === "center" ? [0.5, 0.5] : type === "any" ? [Math.random(), Math.random()] : originPoint(origin)
     originX = p[0]
     originY = p[1]
+    // An angle set in the settings wins; without one (settings from before
+    // angles), the direction says which way the edge travels.
+    var byDirection = { "left": 180, "right": 0, "up": 90, "down": 270 }
+    if (angleSetting === "random") activeAngle = Math.random() * 360
+    else if (angleSetting !== undefined && angleSetting !== "" && !isNaN(Number(angleSetting))) activeAngle = Number(angleSetting)
+    else activeAngle = type === "wave" ? 45 : (byDirection[activeDirection] || 0)
+    dissolveSeed += 1
   }
 
   FileView {
@@ -111,6 +145,7 @@ Item {
   // ------------------------------------------------------------- rotation
 
   property int lastChangedAt: 0
+  property string historyPrior: ""
   property real retryAfter: 0
   readonly property real startedAt: Date.now()
 
@@ -120,7 +155,13 @@ Item {
     printErrors: false
     onFileChanged: reload()
     onLoaded: {
-      try { root.lastChangedAt = Number(JSON.parse(text()).lastChangedAt) || 0 } catch (e) { }
+      try {
+        var state = JSON.parse(text())
+        root.lastChangedAt = Number(state.lastChangedAt) || 0
+        // hyprskin's history, newest first: the fallback for previewTransition
+        // after a shell restart.
+        root.historyPrior = String((state.history || [])[1] || "")
+      } catch (e) { }
     }
   }
 
@@ -160,6 +201,16 @@ Item {
 
     function next(): void { root.rotateNow() }
     function reload(): void { root.refreshBackground() }
+    // Plays the current transition settings again, from the wallpaper shown
+    // before this one to this one, so a settings page can show the effect.
+    function previewTransition(): string {
+      var to = root.currentBackground
+      var from = [root.priorBackground, root.historyPrior].filter(function(p) { return p && p !== to })[0] || ""
+      if (!to || !from) return "nothing to play: change the wallpaper once first"
+      if (root.transitioning) return "busy"
+      root.transitionBackground(from, to, to, false, true)
+      return "playing " + root.activeTransition
+    }
     // What this renderer is showing, for checking it from a terminal.
     function current(): string { return root.currentBackground }
   }
@@ -217,6 +268,8 @@ Item {
   // reveal starts.
 
   property string currentBackground: ""
+  // The wallpaper shown before the current one, for previewTransition.
+  property string priorBackground: ""
   property string displayedBackground: ""
   property string incomingBackground: ""
   property string oldBackground: ""
@@ -261,6 +314,7 @@ Item {
     requestNativeSize(path)
     requestNativeSize(fromPath || displayedBackground)
     requestNativeSize(finalPath)
+    if (currentBackground && currentBackground !== finalPath) priorBackground = currentBackground
     currentBackground = finalPath
     backgroundVersion += 1
     revealStartedVersion = -1
@@ -467,7 +521,9 @@ Item {
     from: 0
     to: 1
     duration: Style.duration(root.transitionDuration)
-    easing.type: root.easingType(root.easingName)
+    // swww's simple is a plain, even fade.
+    easing.type: root.activeTransition === "simple" ? Easing.Linear : root.easingType(root.easingName)
+    easing.bezierCurve: root.bezierPoints
     onFinished: {
       if (root.incomingBackground) {
         root.displayedBackground = root.currentBackground || root.incomingBackground
@@ -602,7 +658,7 @@ Item {
         anchors.fill: parent
         visible: root.incomingBackground !== "" && incomingFrame.status === Image.Ready && (root.revealProgress >= 1 || panel.maskReady)
         opacity: !root.transitioning ? 1
-          : (["fade", "zoom", "blur"].indexOf(root.activeTransition) !== -1 ? panel.p : 1)
+          : (["simple", "fade", "zoom", "blur"].indexOf(root.activeTransition) !== -1 ? panel.p : 1)
 
         readonly property bool slides: root.activeTransition === "slide" || root.activeTransition === "push"
         transform: [
@@ -625,9 +681,9 @@ Item {
         layer.effect: MultiEffect {
           maskEnabled: root.usesMask
           maskSource: revealMask
-          maskInverted: root.activeTransition === "outer"
-          maskThresholdMin: 0.5
-          maskSpreadAtMin: 0.02
+          maskInverted: revealMask.inverted
+          maskThresholdMin: revealMask.thresholdMin
+          maskSpreadAtMin: revealMask.spread
           blurEnabled: root.activeTransition === "blur"
           blurMax: 64
           autoPaddingEnabled: false
@@ -652,79 +708,21 @@ Item {
       }
 
       // White = incoming visible. Only the shape for the active transition draws.
-      Item {
+      TransitionMask {
         id: revealMask
         anchors.fill: parent
         visible: false
-        layer.enabled: true
-
-        readonly property string kind: root.activeTransition
-        readonly property real cx: width * root.originX
-        readonly property real cy: height * root.originY
-        // Distance from the origin to the farthest corner.
-        readonly property real farthest: Math.sqrt(
-          Math.pow(Math.max(cx, width - cx), 2) + Math.pow(Math.max(cy, height - cy), 2)) + 4
-
-        // Slant: the stock Omarchy reveal.
-        Shape {
-          id: slantShape
-          anchors.fill: parent
-          visible: revealMask.kind === "slant"
-          antialiasing: true
-          preferredRendererType: Shape.CurveRenderer
-          readonly property real slant: -0.18
-          readonly property real centerTop: width / 2 - slant * height / 2
-          readonly property real centerBottom: width / 2 + slant * height / 2
-          readonly property real spread: (width / 2 + Math.abs(slant) * height / 2 + 4) * panel.p
-          ShapePath {
-            fillColor: "white"
-            strokeColor: "transparent"
-            startX: slantShape.centerTop - slantShape.spread; startY: 0
-            PathLine { x: slantShape.centerTop + slantShape.spread; y: 0 }
-            PathLine { x: slantShape.centerBottom + slantShape.spread; y: revealMask.height }
-            PathLine { x: slantShape.centerBottom - slantShape.spread; y: revealMask.height }
-            PathLine { x: slantShape.centerTop - slantShape.spread; y: 0 }
-          }
-        }
-
-        // Wipe: an edge sweeping in the configured direction.
-        Rectangle {
-          visible: revealMask.kind === "wipe"
-          color: "white"
-          readonly property bool horizontal: panel.dx !== 0
-          width: horizontal ? revealMask.width * panel.p : revealMask.width
-          height: horizontal ? revealMask.height : revealMask.height * panel.p
-          x: panel.dx < 0 ? revealMask.width - width : 0
-          y: panel.dy < 0 ? revealMask.height - height : 0
-        }
-
-        // Grow / outer: a circle from the origin (outer inverts the mask).
-        Rectangle {
-          visible: revealMask.kind === "grow" || revealMask.kind === "outer"
-          color: "white"
-          readonly property real r: revealMask.farthest * (revealMask.kind === "outer" ? 1 - panel.p : panel.p)
-          width: r * 2
-          height: r * 2
-          radius: r
-          x: revealMask.cx - r
-          y: revealMask.cy - r
-          antialiasing: true
-        }
-
-        // Blinds: horizontal or vertical slats opening together.
-        Repeater {
-          model: revealMask.kind === "blinds" ? 14 : 0
-          Rectangle {
-            required property int index
-            color: "white"
-            readonly property bool vertical: panel.dx !== 0
-            readonly property real slat: (vertical ? revealMask.width : revealMask.height) / 14
-            x: vertical ? index * slat : 0
-            y: vertical ? 0 : index * slat
-            width: vertical ? Math.ceil(slat * panel.p) + 1 : revealMask.width
-            height: vertical ? revealMask.height : Math.ceil(slat * panel.p) + 1
-          }
-        }
+        kind: root.activeTransition
+        progress: panel.p
+        angle: root.activeAngle
+        originX: root.originX
+        originY: root.originY
+        waveWidth: Number(root.waveSetting[0]) || 120
+        waveHeight: Number(root.waveSetting[1]) || 36
+        blinds: root.blindCount
+        blockSize: root.blockSize
+        softness: root.softness
+        seed: root.dissolveSeed
       }
 
       Connections {

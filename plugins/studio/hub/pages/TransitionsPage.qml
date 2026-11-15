@@ -18,20 +18,70 @@ Flickable {
 
   readonly property string type: page.store.transition.type || "grow"
 
+  readonly property var transition: page.store.transition || ({})
   readonly property var styles: [
-    { value: "grow", label: "Grow", glyph: "◉", description: "Circle expanding from the origin" },
-    { value: "outer", label: "Outer", glyph: "◎", description: "Iris closing in from the edges" },
-    { value: "wipe", label: "Wipe", glyph: "▶", description: "Hard edge sweeping across" },
-    { value: "slant", label: "Slant", glyph: "◢", description: "The stock Omarchy diagonal reveal" },
-    { value: "blinds", label: "Blinds", glyph: "☰", description: "14 slats opening together" },
-    { value: "fade", label: "Fade", glyph: "◐", description: "Cross-fade" },
-    { value: "blur", label: "Blur", glyph: "◌", description: "The new image sharpens out of a blur" },
-    { value: "zoom", label: "Zoom", glyph: "⊕", description: "Old zooms out, new settles in" },
-    { value: "slide", label: "Slide", glyph: "⇥", description: "New slides in over the old" },
-    { value: "push", label: "Push", glyph: "⇉", description: "New pushes the old off-screen" },
-    { value: "random", label: "Random", glyph: "⚄", description: "A different one each time" },
-    { value: "none", label: "None", glyph: "■", description: "Instant" }
+    { value: "simple", label: "Simple", glyph: "◑", description: "swww: an even crossfade", opts: [] },
+    { value: "fade", label: "Fade", glyph: "◐", description: "swww: crossfade on the easing curve", opts: [] },
+    { value: "left", label: "Left", glyph: "▶", description: "swww: wipes in from the left", opts: ["softness"] },
+    { value: "right", label: "Right", glyph: "◀", description: "swww: wipes in from the right", opts: ["softness"] },
+    { value: "top", label: "Top", glyph: "▼", description: "swww: wipes down from the top", opts: ["softness"] },
+    { value: "bottom", label: "Bottom", glyph: "▲", description: "swww: wipes up from the bottom", opts: ["softness"] },
+    { value: "wipe", label: "Wipe", glyph: "◩", description: "swww: a straight edge at any angle", opts: ["angle", "softness"] },
+    { value: "wave", label: "Wave", glyph: "≈", description: "swww: a wavy edge at any angle", opts: ["angle", "wave", "softness"] },
+    { value: "grow", label: "Grow", glyph: "◉", description: "swww: circle from the origin", opts: ["origin", "softness"] },
+    { value: "center", label: "Center", glyph: "⊙", description: "swww: circle from the middle", opts: ["softness"] },
+    { value: "any", label: "Any", glyph: "⁘", description: "swww: circle from a random point", opts: ["softness"] },
+    { value: "outer", label: "Outer", glyph: "◎", description: "swww: iris closing in", opts: ["origin", "softness"] },
+    { value: "slant", label: "Slant", glyph: "◢", description: "The stock Omarchy diagonal reveal", opts: ["softness"] },
+    { value: "blinds", label: "Blinds", glyph: "☰", description: "Slats opening together", opts: ["angle", "blinds", "softness"] },
+    { value: "dissolve", label: "Dissolve", glyph: "▦", description: "Blocks in random order", opts: ["block"] },
+    { value: "blur", label: "Blur", glyph: "◌", description: "The new image sharpens out of a blur", opts: [] },
+    { value: "zoom", label: "Zoom", glyph: "⊕", description: "Old zooms out, new settles in", opts: ["origin"] },
+    { value: "slide", label: "Slide", glyph: "⇥", description: "New slides in over the old", opts: ["direction"] },
+    { value: "push", label: "Push", glyph: "⇉", description: "New pushes the old off-screen", opts: ["direction"] },
+    { value: "random", label: "Random", glyph: "⚄", description: "A different one each time", opts: ["softness"] },
+    { value: "none", label: "None", glyph: "■", description: "Instant", opts: [] }
   ]
+  readonly property var currentOpts: (styles.find(function(s) { return s.value === page.type }) || { opts: [] }).opts
+  function uses(opt) { return page.currentOpts.indexOf(opt) !== -1 }
+
+  // A number on a slider, saved when let go.
+  component NumberRow: SettingRow {
+    id: nrow
+    property real minimum: 0
+    property real maximum: 1
+    property real step: 1
+    property bool integer: true
+    property real value: 0
+    property string unit: ""
+    property int decimals: 0
+    signal released(real value)
+    Layout.fillWidth: true
+    foreground: page.hub.fg
+    fontFamily: page.hub.fontFamily
+    PanelSlider {
+      id: numberSlider
+      width: Style.space(320)
+      anchors.verticalCenter: parent.verticalCenter
+      minimum: nrow.minimum
+      maximum: nrow.maximum
+      step: nrow.step
+      integer: nrow.integer
+      trackColor: Util.alpha(page.hub.fg, 0.18)
+      fillColor: page.hub.accent
+      knobColor: page.hub.fg
+      value: nrow.value
+      onReleased: function(value) { nrow.released(value) }
+    }
+    Text {
+      anchors.verticalCenter: parent.verticalCenter
+      text: Number(numberSlider.liveValue).toFixed(nrow.decimals) + nrow.unit
+      color: page.hub.fg
+      font.family: page.hub.fontFamily
+      font.pixelSize: Style.font.bodySmall
+      font.bold: true
+    }
+  }
 
   ColumnLayout {
     id: column
@@ -124,7 +174,7 @@ Flickable {
       Dropdown {
         width: Style.space(180)
         showLabel: false
-        options: ["InOutCubic", "OutCubic", "OutQuint", "OutExpo", "InOutExpo", "InOutSine", "OutBack", "OutBounce", "Linear"]
+        options: ["Bezier", "InOutCubic", "OutCubic", "OutQuint", "OutExpo", "InOutExpo", "InOutSine", "OutBack", "OutBounce", "Linear"]
         value: page.store.transition.easing || "InOutCubic"
         foreground: page.hub.fg
         fontFamily: page.hub.fontFamily
@@ -137,7 +187,7 @@ Flickable {
       label: "Direction"
       foreground: page.hub.fg
       fontFamily: page.hub.fontFamily
-      visible: ["wipe", "slide", "push", "blinds", "random"].indexOf(page.type) !== -1
+      visible: page.uses("direction")
       ButtonGroup {
         options: ["left", "right", "up", "down", "random"]
         value: page.store.transition.direction || "left"
@@ -153,15 +203,80 @@ Flickable {
       label: "Origin"
       foreground: page.hub.fg
       fontFamily: page.hub.fontFamily
-      visible: ["grow", "outer", "zoom", "random"].indexOf(page.type) !== -1
+      visible: page.uses("origin")
       ButtonGroup {
-        options: ["center", "top-left", "top-right", "bottom-left", "bottom-right", "random"]
+        options: ["center", "top-left", "top", "top-right", "left", "right", "bottom-left", "bottom", "bottom-right", "random"]
         value: page.store.transition.position || "center"
         foreground: page.hub.fg
         fontFamily: page.hub.fontFamily
         fontSize: Style.font.bodySmall
         onChanged: function(v) { page.store.setOption("transition.position", v) }
       }
+    }
+
+    SettingRow {
+      Layout.fillWidth: true
+      label: "Bezier"
+      foreground: page.hub.fg
+      fontFamily: page.hub.fontFamily
+      visible: (page.transition.easing || "") === "Bezier"
+      ButtonGroup {
+        options: [
+          { value: ".54,0,.34,.99", label: "swww", tooltip: "swww's default curve" },
+          { value: ".25,.1,.25,1", label: "Ease" },
+          { value: ".2,.9,.1,1", label: "Snappy" },
+          { value: ".7,0,.3,1", label: "Slow middle" },
+          { value: ".34,1.4,.64,1", label: "Overshoot" }
+        ]
+        value: page.transition.bezier || ".54,0,.34,.99"
+        foreground: page.hub.fg
+        fontFamily: page.hub.fontFamily
+        fontSize: Style.font.bodySmall
+        onChanged: function(v) { page.store.setOption("transition.bezier", v) }
+      }
+    }
+
+    NumberRow {
+      label: page.type === "blinds" ? "Slat angle" : "Angle"
+      visible: page.uses("angle")
+      maximum: 355; step: 5; unit: "°"
+      value: isNaN(Number(page.transition.angle)) ? (page.type === "wave" ? 45 : 0) : Number(page.transition.angle)
+      onReleased: function(v) { page.store.setOption("transition.angle", Math.round(v)) }
+    }
+    NumberRow {
+      label: "Wave length"
+      visible: page.uses("wave")
+      minimum: 20; maximum: 600; step: 10; unit: " px"
+      value: Number((page.transition.wave || [120, 36])[0]) || 120
+      onReleased: function(v) { page.store.setOption("transition.wave", [Math.round(v), Number((page.transition.wave || [120, 36])[1]) || 36]) }
+    }
+    NumberRow {
+      label: "Wave height"
+      visible: page.uses("wave")
+      minimum: 4; maximum: 200; step: 2; unit: " px"
+      value: Number((page.transition.wave || [120, 36])[1]) || 36
+      onReleased: function(v) { page.store.setOption("transition.wave", [Number((page.transition.wave || [120, 36])[0]) || 120, Math.round(v)]) }
+    }
+    NumberRow {
+      label: "Slats"
+      visible: page.uses("blinds")
+      minimum: 2; maximum: 40
+      value: Number(page.transition.blinds) || 14
+      onReleased: function(v) { page.store.setOption("transition.blinds", Math.round(v)) }
+    }
+    NumberRow {
+      label: "Block size"
+      visible: page.uses("block")
+      minimum: 8; maximum: 240; step: 4; unit: " px"
+      value: Number(page.transition.block) || 48
+      onReleased: function(v) { page.store.setOption("transition.block", Math.round(v)) }
+    }
+    NumberRow {
+      label: "Edge softness"
+      visible: page.uses("softness")
+      maximum: 1; step: 0.05; integer: false; decimals: 2
+      value: Number(page.transition.softness) || 0
+      onReleased: function(v) { page.store.setOption("transition.softness", Math.round(v * 100) / 100) }
     }
 
     SectionLabel { Layout.fillWidth: true; text: "Fill"; foreground: page.hub.fg; fontFamily: page.hub.fontFamily }

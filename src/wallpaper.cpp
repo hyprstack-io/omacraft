@@ -480,6 +480,23 @@ void Wallpaper::setError(const QString &message) {
     emit messageChanged();
 }
 
+void Wallpaper::previewTransition() {
+    if (!m_runCommands)
+        return;
+    // Settings are saved through a queue; play once they're written.
+    QTimer::singleShot(m_queueRunning || !m_queue.isEmpty() ? 600 : 0, this, [this] {
+        Proc::run(this, "omarchy-shell", {"hyprskin", "previewTransition"}, [this](const Proc::Result &result) {
+            if (!result.ok()) {
+                setError("The shell didn't play the transition: " + result.message());
+                return;
+            }
+            const QString said = QString::fromUtf8(result.out).trimmed().remove('"');
+            if (said.startsWith("nothing"))
+                setNotice("Change the wallpaper once, then the transition can be played from it.");
+        });
+    });
+}
+
 void Wallpaper::setNotice(const QString &message) {
     m_notice = message;
     m_error.clear();

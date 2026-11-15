@@ -20,6 +20,8 @@ class Wallpaper : public QObject {
     Q_PROPERTY(bool available READ available NOTIFY availableChanged)
     Q_PROPERTY(QVariantMap status READ status NOTIFY statusChanged)
     Q_PROPERTY(QVariantMap targetInfo READ targetInfo NOTIFY statusChanged)
+    // The Studio plugin's folder, for loading its TransitionMask.qml.
+    Q_PROPERTY(QString pluginPath READ pluginPath NOTIFY availableChanged)
 
     Q_PROPERTY(QVariantList results READ results NOTIFY resultsChanged)
     Q_PROPERTY(bool searching READ searching NOTIFY busyChanged)
@@ -48,6 +50,7 @@ public:
 
     bool available() const { return !script().isEmpty(); }
     QString script() const;
+    QString pluginPath() const { return m_pluginDir ? m_pluginDir() : QString(); }
     QVariantMap status() const { return m_status; }
     QVariantMap targetInfo() const { return m_targetInfo; }
 
@@ -106,6 +109,8 @@ public:
     Q_INVOKABLE void openUrl(const QString &url);
     // Installs the program behind a colour scheme: pywal, matugen or flavours.
     Q_INVOKABLE void installTool(const QString &scheme);
+    // Plays the transition on the desktop, from the last wallpaper to this one.
+    Q_INVOKABLE void previewTransition();
     Q_INVOKABLE void dismissMessages();
 
 signals:

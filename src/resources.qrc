@@ -61,6 +61,7 @@
         <file alias="RofiPreview.qml">RofiPreview.qml</file>
         <file alias="WallpaperPage.qml">WallpaperPage.qml</file>
         <file alias="PaletteCard.qml">PaletteCard.qml</file>
+        <file alias="WallTransitionCard.qml">WallTransitionCard.qml</file>
         <file alias="WallpaperTile.qml">WallpaperTile.qml</file>
         <file alias="FoldersPanel.qml">FoldersPanel.qml</file>
         <file alias="BurnPage.qml">BurnPage.qml</file>

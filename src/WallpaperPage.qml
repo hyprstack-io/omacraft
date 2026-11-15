@@ -874,6 +874,9 @@ Item {
                     }
                 }
 
+                // How one wallpaper becomes the next on the desktop.
+                WallTransitionCard { Layout.fillWidth: true }
+
                 // Drawing and changing.
                 Card {
                     Layout.fillWidth: true
@@ -901,13 +904,6 @@ Item {
                             value: (page.cfg.rotation || {}).source || "search"
                             choices: [{ value: "search", label: "The last search" }, { value: "library", label: "Library" }, { value: "favorites", label: "Favourites" }, { value: "local", label: "Your folders" }]
                             onPicked: v => wallpaper.setOption("rotation.source", v)
-                        }
-                        Label {
-                            Layout.fillWidth: true
-                            text: "Transitions between wallpapers are set in the Studio hub (Studio › Transitions); the shell's Studio service draws them."
-                            color: theme.textDim
-                            font.pixelSize: 11
-                            wrapMode: Text.WordWrap
                         }
                     }
                 }
