@@ -1,12 +1,19 @@
 #include "proc.h"
 
+#include <QDateTime>
 #include <QDir>
+#include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QProcess>
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <QTimer>
+
+#include <memory>
 
 namespace Proc {
 
@@ -94,6 +101,67 @@ bool writeAtomically(const QString &path, const QByteArray &bytes, QString *erro
 
 QString which(const QString &program) {
     return QStandardPaths::findExecutable(program);
+}
+
+namespace {
+
+// Standalone polkit agents, by process name.
+bool otherPolkitAgent() {
+    static const QStringList names{"hyprpolkitagent", "polkit-gnome-au", "polkit-kde-auth", "lxpolkit",
+                                   "polkit-mate-aut", "mate-polkit", "xfce-polkit", "soteria", "polkit-agent"};
+    for (const QFileInfo &proc : QDir("/proc").entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        bool numeric = false;
+        proc.fileName().toInt(&numeric);
+        if (!numeric)
+            continue;
+        QFile comm(proc.filePath() + "/comm");
+        if (comm.open(QIODevice::ReadOnly) && names.contains(QString::fromUtf8(comm.readAll()).trimmed()))
+            return true;
+    }
+    return false;
+}
+
+void askForAgent(QObject *context, std::shared_ptr<std::function<void(const QString &)>> ready, qint64 deadline) {
+    run(context, "omarchy-shell", {"shell", "listPlugins"}, [context, ready, deadline](const Result &result) {
+        const QString verdict = polkitVerdict(result.ok() ? result.out : QByteArray(), result.ok(), otherPolkitAgent());
+        if (verdict != "wait") {
+            (*ready)(verdict);
+            return;
+        }
+        if (QDateTime::currentMSecsSinceEpoch() >= deadline) {
+            (*ready)("The Omarchy shell isn't answering, and it runs the polkit agent that asks for your password. "
+                     "Once it's back (omarchy restart shell), try again.");
+            return;
+        }
+        QTimer::singleShot(1000, context, [context, ready, deadline] { askForAgent(context, ready, deadline); });
+    }, 5000);
+}
+
+} // namespace
+
+QString polkitVerdict(const QByteArray &plugins, bool shellAnswered, bool otherAgent) {
+    if (otherAgent)
+        return {};
+    if (!shellAnswered)
+        return "wait";
+    for (const QJsonValue &plugin : QJsonDocument::fromJson(plugins).array()) {
+        const QJsonObject o = plugin.toObject();
+        if (o.value("id").toString() == "omarchy.polkit")
+            return o.value("enabled").toBool() ? QString()
+                : QString("The shell's polkit agent (omarchy.polkit) is turned off, so nothing can ask for your "
+                          "password. Turn it back on: omarchy-shell shell setPluginEnabled omarchy.polkit true");
+    }
+    return "This Omarchy shell has no polkit agent plugin, and no other agent is running to ask for your password.";
+}
+
+void whenPolkitAgent(QObject *context, std::function<void(const QString &problem)> ready, int timeoutMs) {
+    auto callback = std::make_shared<std::function<void(const QString &)>>(std::move(ready));
+    // Not Omarchy's shell: leave it to whatever agent the desktop runs.
+    if (which("omarchy-shell").isEmpty()) {
+        QTimer::singleShot(0, context, [callback] { (*callback)({}); });
+        return;
+    }
+    askForAgent(context, callback, QDateTime::currentMSecsSinceEpoch() + timeoutMs);
 }
 
 } // namespace Proc

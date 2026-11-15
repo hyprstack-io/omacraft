@@ -184,6 +184,7 @@ private:
     void finishApply(const QString &text, bool launchAfter);
     void apply(bool launchAfter);
     void privileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done);
+    void runPrivileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done);
     QString designJson() const;
     void setError(const QString &message);
     void setNotice(const QString &message);

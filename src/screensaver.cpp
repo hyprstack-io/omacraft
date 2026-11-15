@@ -713,13 +713,29 @@ void Screensaver::setIdleSeconds(int seconds) {
 void Screensaver::privileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done) {
     m_busy = true;
     emit systemChanged();
+    // pkexec needs the shell's polkit agent; it's away while the shell restarts.
+    Proc::whenPolkitAgent(this, [this, script, arguments, done](const QString &problem) {
+        if (!problem.isEmpty()) {
+            m_busy = false;
+            setError(problem);
+            if (done)
+                done(false);
+            emit systemChanged();
+            return;
+        }
+        runPrivileged(script, arguments, done);
+    });
+}
+
+void Screensaver::runPrivileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done) {
     Proc::run(this, "pkexec", QStringList{"/bin/sh", "-c", script, "omasavr"} + arguments,
               [this, done](const Proc::Result &result) {
         m_busy = false;
         if (result.exitCode == 126)
             setError("The password prompt was dismissed, so nothing changed.");
         else if (result.exitCode == 127)
-            setError("pkexec couldn't get authorization. Omarchy runs a polkit agent at login; is it still running?");
+            setError("pkexec couldn't get authorization: no polkit agent answered. The Omarchy shell runs one; "
+                     "if it was restarting, try again.");
         else if (!result.ok())
             setError(result.message());
         if (done)

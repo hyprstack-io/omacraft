@@ -134,7 +134,7 @@ bool darkBody(const QByteArray &file) {
     return allCount == 0 || all / allCount < 0.5;
 }
 
-quint32 tintPixel(quint32 argb, const QColor &fill, bool dark) {
+quint32 tintPixel(quint32 argb, const QColor &fill, bool dark, const QColor &outline) {
     const int a = argb >> 24;
     if (a == 0)
         return argb;
@@ -150,25 +150,25 @@ quint32 tintPixel(quint32 argb, const QColor &fill, bool dark) {
         out = QColor::fromHsvF(fill.hsvHueF(), std::max(0.45f, fill.hsvSaturationF()), original.valueF());
     } else {
         // Along the body-to-outline ramp: the body becomes fill, the outline
-        // stays, and the shading in between blends the two.
+        // becomes outline (or stays), and the shading in between blends them.
         double t = luminance(r, g, b);
         if (!dark)
             t = 1.0 - t;
         t = std::clamp(t, 0.0, 1.0);
         t = t * t * (3 - 2 * t);
-        out = ::Theme::mix(fill, original, t);
+        out = ::Theme::mix(fill, outline.isValid() ? outline : original, t);
     }
     const auto premultiply = [a](int c) { return quint32((c * a + 127) / 255); };
     return quint32(a) << 24 | premultiply(out.red()) << 16 | premultiply(out.green()) << 8 | premultiply(out.blue());
 }
 
-QByteArray tinted(const QByteArray &file, const QColor &fill, bool dark) {
+QByteArray tinted(const QByteArray &file, const QColor &fill, bool dark, const QColor &outline) {
     QByteArray out = file;
     char *data = out.data();
     for (const Frame &frame : frames(file)) {
         for (qsizetype i = 0; i < qsizetype(frame.width) * frame.height; ++i) {
             char *at = data + frame.offset + i * 4;
-            qToLittleEndian<quint32>(tintPixel(qFromLittleEndian<quint32>(at), fill, dark), at);
+            qToLittleEndian<quint32>(tintPixel(qFromLittleEndian<quint32>(at), fill, dark, outline), at);
         }
     }
     return out;
@@ -573,6 +573,40 @@ QString CursorsIcons::iconPick() const { return m_config.value("icons").toObject
 QString CursorsIcons::cursorMode() const { return m_config.value("cursor").toObject().value("mode").toString("fixed"); }
 QString CursorsIcons::cursorPick() const { return m_config.value("cursor").toObject().value("pick").toString(); }
 QString CursorsIcons::tintKey() const { return m_config.value("tint").toString("accent"); }
+QString CursorsIcons::outlineKey() const { return m_config.value("outline").toString("keep"); }
+
+QString CursorsIcons::outlineColor() const {
+    if (outlineKey() == "keep")
+        return {};
+    const QColor picked(::Theme::readColors(colorsPath()).value(outlineKey()));
+    return picked.isValid() ? picked.name() : QString();
+}
+
+bool CursorsIcons::accentBuilt() const {
+    return m_cursorTheme == kAccentCursor || cursorPick() == kAccentCursor;
+}
+
+QString CursorsIcons::cursorAccentScript() const {
+    const QString script = m_home + "/.config/omarchy/plugins/io.github.smoothpixels.cursor-accent/recolor.py";
+    return QFileInfo(script).isFile() ? script : QString();
+}
+
+bool CursorsIcons::rebuildAccentCursor() {
+    const QString script = cursorAccentScript();
+    if (script.isEmpty() || !m_runCommands)
+        return false;
+    // recolor.py reads the theme's colors.toml itself: body from the
+    // background, the outline from the accent. It takes about 0.2 s.
+    QProcess process;
+    process.start("python3", {script, "omacraft"});
+    if (!process.waitForFinished(30000) || process.exitCode() != 0) {
+        process.kill();
+        setError("Cursor Accent couldn't rebuild " + kAccentCursor + ": "
+                 + QString::fromUtf8(process.readAllStandardError()).trimmed().section('\n', -1));
+        return false;
+    }
+    return true;
+}
 
 QVariantMap CursorsIcons::themeColors() const {
     QVariantMap out;
@@ -797,7 +831,20 @@ QVariantList CursorsIcons::cursorSamples(const QString &id, int size) {
 
 // ---------------------------------------------------------------- tinting
 
-QString CursorsIcons::writeTinted(const QString &baseId, const QColor &color, QString *why) const {
+bool CursorsIcons::isArchiveName(const QString &name) {
+    for (const QString &suffix : kArchiveSuffixes)
+        if (name.endsWith(suffix, Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
+QString CursorsIcons::tintedId(const QColor &fill, const QColor &outline) {
+    // The outline is in the name too, so a new outline is a new theme name
+    // and Hyprland and GTK load it rather than a cached copy.
+    return kTintedPrefix + fill.name().mid(1) + (outline.isValid() ? "-" + outline.name().mid(1) : QString());
+}
+
+QString CursorsIcons::writeTinted(const QString &baseId, const QColor &color, QString *why, const QColor &outline) const {
     const QString base = pathOf(baseId);
     const Theme theme = readTheme(base, false);
     if (base.isEmpty() || !theme.xcursor) {
@@ -805,7 +852,7 @@ QString CursorsIcons::writeTinted(const QString &baseId, const QColor &color, QS
             *why = baseId + " has no XCursor pictures to tint (Hyprcursor-only themes can't be recoloured yet).";
         return {};
     }
-    const QString id = kTintedPrefix + color.name().mid(1);
+    const QString id = tintedId(color, outline);
     const QString target = userDir() + "/" + id;
     const QString build = userDir() + "/.omacraft-tint-" + QString::number(QRandomGenerator::global()->generate(), 16);
     QDir().mkpath(build + "/cursors");
@@ -832,7 +879,7 @@ QString CursorsIcons::writeTinted(const QString &baseId, const QColor &color, QS
         const QByteArray bytes = in.readAll();
         QFile file(out);
         if (file.open(QIODevice::WriteOnly)) {
-            file.write(XCursor::frames(bytes).isEmpty() ? bytes : XCursor::tinted(bytes, color, dark));
+            file.write(XCursor::frames(bytes).isEmpty() ? bytes : XCursor::tinted(bytes, color, dark, outline));
             ++written;
         }
     }
@@ -883,10 +930,11 @@ QString CursorsIcons::resolvedCursorTheme(bool write) {
     const QString pick = cursorPick();
     if (cursorMode() != "follow" || pick.isEmpty())
         return pick;
+    const QColor outline(outlineColor());
     if (!write)
-        return kTintedPrefix + QColor(tintColor()).name().mid(1);
+        return tintedId(QColor(tintColor()), outline);
     QString why;
-    const QString id = writeTinted(pick, QColor(tintColor()), &why);
+    const QString id = writeTinted(pick, QColor(tintColor()), &why, outline);
     if (id.isEmpty()) {
         setError(why);
         return pick;
@@ -971,8 +1019,13 @@ void CursorsIcons::applyCursor(const QString &id, int size) {
 void CursorsIcons::apply(bool cursorToo) {
     if (iconMode() != "omarchy" ? !iconPick().isEmpty() : m_config.contains("icons"))
         applyIcons(resolvedIconTheme());
-    if (cursorToo && !cursorPick().isEmpty())
+    if (cursorToo && !cursorPick().isEmpty()) {
+        // Omarchy-Accent is built from the theme by Cursor Accent; rebuild it
+        // first so its outline takes the new accent, then put it on screen.
+        if (cursorPick() == kAccentCursor)
+            rebuildAccentCursor();
         applyCursor(resolvedCursorTheme(true), m_config.value("cursor").toObject().value("size").toInt(24));
+    }
 }
 
 void CursorsIcons::useIcons(const QString &id) {
@@ -1074,6 +1127,17 @@ void CursorsIcons::setTintKey(const QString &key) {
     saveConfig();
     if (iconMode() == "follow")
         applyIcons(resolvedIconTheme());
+    if (cursorMode() == "follow" && !cursorPick().isEmpty())
+        applyCursor(resolvedCursorTheme(true), m_config.value("cursor").toObject().value("size").toInt(24));
+    emit appliedChanged();
+}
+
+void CursorsIcons::setOutlineKey(const QString &key) {
+    if (key == outlineKey() || (key != "keep" && !::Theme::readColors(colorsPath()).contains(key)))
+        return;
+    remember();
+    m_config.insert("outline", key);
+    saveConfig();
     if (cursorMode() == "follow" && !cursorPick().isEmpty())
         applyCursor(resolvedCursorTheme(true), m_config.value("cursor").toObject().value("size").toInt(24));
     emit appliedChanged();
@@ -1223,16 +1287,22 @@ bool CursorsIcons::sanitize(const QString &root, QString *why) {
 }
 
 void CursorsIcons::importFrom(const QString &pathOrUrl) {
+    const auto fail = [this, pathOrUrl](const QString &why) {
+        setError(why);
+        emit importDone(QFileInfo(pathOrUrl).fileName(), {}, why);
+    };
     QString path = pathOrUrl;
     if (path.startsWith("file:"))
         path = QUrl(path).toLocalFile();
     const QFileInfo info(path);
     if (path.isEmpty() || !info.exists()) {
-        setError("Nothing to import at " + pathOrUrl);
+        fail("Nothing to import at " + pathOrUrl);
         return;
     }
-    if (m_busy)
+    if (m_busy) {
+        fail("Another import is still running.");
         return;
+    }
     const QString staging = m_home + "/.cache/omacraft/import-" + QString::number(QRandomGenerator::global()->generate(), 16);
     QDir().mkpath(staging);
     const QString label = info.fileName();
@@ -1241,7 +1311,7 @@ void CursorsIcons::importFrom(const QString &pathOrUrl) {
         // A theme folder or a folder of themes; the copy is what gets checked.
         if (!copyTree(info.absoluteFilePath(), staging + "/" + info.fileName())) {
             QDir(staging).removeRecursively();
-            setError("Can't copy " + info.absoluteFilePath());
+            fail("Can't copy " + info.absoluteFilePath());
             return;
         }
         finishImport(staging, label);
@@ -1252,16 +1322,17 @@ void CursorsIcons::importFrom(const QString &pathOrUrl) {
         archive = archive || label.endsWith(suffix, Qt::CaseInsensitive);
     if (!archive) {
         QDir(staging).removeRecursively();
-        setError(label + " isn't an archive OmaCraft can open: use .tar.gz, .tar.xz, .tar.zst, .zip or a folder.");
+        fail(label + " isn't an archive OmaCraft can open: use .tar.gz, .tar.xz, .tar.zst, .zip or a folder.");
         return;
     }
     if (Proc::which("bsdtar").isEmpty()) {
         QDir(staging).removeRecursively();
-        setError("Importing archives needs bsdtar (pacman -S libarchive).");
+        fail("Importing archives needs bsdtar (pacman -S libarchive).");
         return;
     }
     if (!m_runCommands) {
         QDir(staging).removeRecursively();
+        emit importDone(label, {}, "commands are off");
         return;
     }
     setBusy(true);
@@ -1272,11 +1343,11 @@ void CursorsIcons::importFrom(const QString &pathOrUrl) {
     const QString into = staging + "/" + archiveStem(label);
     QDir().mkpath(into);
     Proc::run(this, "bsdtar", {"-x", "-f", info.absoluteFilePath(), "-C", into, "--no-same-owner"},
-              [this, staging, label](const Proc::Result &result) {
+              [this, staging, label, fail](const Proc::Result &result) {
         setBusy(false);
         if (!result.ok()) {
             QDir(staging).removeRecursively();
-            setError("Can't unpack " + label + ": " + result.message());
+            fail("Can't unpack " + label + ": " + result.message());
             return;
         }
         finishImport(staging, label);
@@ -1284,16 +1355,20 @@ void CursorsIcons::importFrom(const QString &pathOrUrl) {
 }
 
 void CursorsIcons::finishImport(const QString &staging, const QString &label) {
+    const auto fail = [this, label](const QString &why) {
+        setError(why);
+        emit importDone(label, {}, why);
+    };
     QString why;
     if (!sanitize(staging, &why)) {
         QDir(staging).removeRecursively();
-        setError("Not importing " + label + ": " + why + ".");
+        fail("Not importing " + label + ": " + why + ".");
         return;
     }
     const QStringList roots = themeRoots(staging);
     if (roots.isEmpty()) {
         QDir(staging).removeRecursively();
-        setError("No icon or cursor theme in " + label + ": a theme is a folder with an index.theme, or a cursors folder.");
+        fail("No icon or cursor theme in " + label + ": a theme is a folder with an index.theme, or a cursors folder.");
         return;
     }
     QStringList added, skipped;
@@ -1321,10 +1396,12 @@ void CursorsIcons::finishImport(const QString &staging, const QString &label) {
     }
     QDir(staging).removeRecursively();
     reload();
-    if (added.isEmpty())
-        setError("Nothing imported from " + label + ": " + skipped.join(", ") + ".");
-    else
-        setNotice("Imported " + added.join(", ") + (skipped.isEmpty() ? QString() : ". Skipped " + skipped.join(", ")) + ".");
+    if (added.isEmpty()) {
+        fail("Nothing imported from " + label + ": " + skipped.join(", ") + ".");
+        return;
+    }
+    setNotice("Imported " + added.join(", ") + (skipped.isEmpty() ? QString() : ". Skipped " + skipped.join(", ")) + ".");
+    emit importDone(label, added, {});
 }
 
 void CursorsIcons::remove(const QString &id) {

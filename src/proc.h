@@ -47,4 +47,16 @@ bool writeAtomically(const QString &path, const QByteArray &bytes, QString *erro
 // Where a program is on PATH, or empty.
 QString which(const QString &program);
 
+// Whether pkexec has a polkit agent to ask for the password. On Omarchy 4
+// the agent is the shell's omarchy.polkit plugin, so it is missing while the
+// shell restarts: this asks the shell, retrying for up to timeoutMs, and
+// accepts a standalone agent too. ready gets "" when pkexec can go ahead, or
+// a sentence saying why not.
+void whenPolkitAgent(QObject *context, std::function<void(const QString &problem)> ready, int timeoutMs = 10000);
+
+// The verdict for one answer from `omarchy-shell shell listPlugins` (empty
+// when the shell didn't answer), given whether another agent is running.
+// "" is ready, "wait" means ask again, anything else is the problem.
+QString polkitVerdict(const QByteArray &plugins, bool shellAnswered, bool otherAgent);
+
 } // namespace Proc

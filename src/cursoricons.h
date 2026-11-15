@@ -33,10 +33,11 @@ QImage image(const QByteArray &file, const Frame &frame);
 // Whether a cursor's body is dark (black arrow, white outline) or light.
 bool darkBody(const QByteArray &file);
 // One premultiplied ARGB pixel recoloured: the body takes fill, the outline
-// keeps its own colour, coloured details turn to fill's hue.
-quint32 tintPixel(quint32 argb, const QColor &fill, bool darkBody);
+// takes outline (or keeps its own colour when outline is invalid), coloured
+// details turn to fill's hue.
+quint32 tintPixel(quint32 argb, const QColor &fill, bool darkBody, const QColor &outline = QColor());
 // The whole file recoloured; anything that isn't an image chunk is kept.
-QByteArray tinted(const QByteArray &file, const QColor &fill, bool darkBody);
+QByteArray tinted(const QByteArray &file, const QColor &fill, bool darkBody, const QColor &outline = QColor());
 
 } // namespace XCursor
 
@@ -66,6 +67,12 @@ class CursorsIcons : public QObject {
     Q_PROPERTY(QString tintKey READ tintKey NOTIFY appliedChanged)
     Q_PROPERTY(QVariantMap themeColors READ themeColors NOTIFY appliedChanged)
     Q_PROPERTY(QString tintColor READ tintColor NOTIFY appliedChanged)
+    // The theme colour a tinted cursor's outline takes; "keep" leaves it.
+    Q_PROPERTY(QString outlineKey READ outlineKey NOTIFY appliedChanged)
+    Q_PROPERTY(QString outlineColor READ outlineColor NOTIFY appliedChanged)
+    // Whether the cursor in use is one Cursor Accent rebuilds from the theme
+    // (its outline is the accent, rebuilt on every theme or wallpaper change).
+    Q_PROPERTY(bool accentBuilt READ accentBuilt NOTIFY appliedChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY appliedChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString error READ error NOTIFY messageChanged)
@@ -73,6 +80,8 @@ class CursorsIcons : public QObject {
 
 public:
     static inline const QString kTintedPrefix = "omacraft-tinted-";
+    // The theme Cursor Accent (io.github.smoothpixels.cursor-accent) builds.
+    static inline const QString kAccentCursor = "Omarchy-Accent";
     static inline const QString kRequire = "hypr.omacraft_cursor";
 
     // Tests pass a temp home, their own search path and runCommands false, so
@@ -92,6 +101,9 @@ public:
     QString tintKey() const;
     QVariantMap themeColors() const;
     QString tintColor() const;
+    QString outlineKey() const;
+    QString outlineColor() const;
+    bool accentBuilt() const;
     bool canUndo() const { return !m_undo.isEmpty(); }
     bool busy() const { return m_busy; }
     QString error() const { return m_error; }
@@ -108,6 +120,7 @@ public:
     Q_INVOKABLE void setCursorMode(const QString &mode);
     Q_INVOKABLE void setCursorSize(int size);
     Q_INVOKABLE void setTintKey(const QString &key);
+    Q_INVOKABLE void setOutlineKey(const QString &key);
     Q_INVOKABLE void undo();
     // Icons back to the Omarchy theme's, the cursor back to Omarchy's default.
     Q_INVOKABLE void restoreDefaults();
@@ -151,7 +164,16 @@ public:
     // The installed theme of id's family nearest in hue to accent.
     static QString nearestVariant(const QString &id, const QStringList &installed, const QColor &accent);
     // Writes a tinted copy of base's XCursors and returns its id, or empty.
-    QString writeTinted(const QString &baseId, const QColor &color, QString *why = nullptr) const;
+    QString writeTinted(const QString &baseId, const QColor &color, QString *why = nullptr,
+                        const QColor &outline = QColor()) const;
+    // The tinted copy's id for a fill and outline.
+    static QString tintedId(const QColor &fill, const QColor &outline);
+    // Whether importFrom can open a file by this name.
+    static bool isArchiveName(const QString &name);
+    // Cursor Accent's builder, when that plugin is installed.
+    QString cursorAccentScript() const;
+    // Rebuilds Omarchy-Accent from the current theme; false when it can't.
+    bool rebuildAccentCursor();
     // Every theme folder found under an extracted import, outermost first.
     static QStringList themeRoots(const QString &dir);
     // Drops links that lead outside root; false if the tree is too big to take.
@@ -164,6 +186,9 @@ signals:
     void appliedChanged();
     void busyChanged();
     void messageChanged();
+    // Every importFrom ends with this once: the theme ids it added (empty
+    // when nothing was), and why not when it failed.
+    void importDone(const QString &label, const QStringList &added, const QString &why);
 
 private:
     QString userDir() const { return m_home + "/.local/share/icons"; }

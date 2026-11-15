@@ -118,5 +118,7 @@ private slots:
     void cursorIconsFindsTheNearestColourVariant();
     void cursorIconsImportsOnlyWhatIsSafe();
     void cursorIconsAppliesFollowsAndUndoes();
+    void gnomeLookReadsAPageOfTheStore();
+    void procKnowsWhenPolkitCanAsk();
     void titleFontPickerOnlyChangesTheTitle();
 };

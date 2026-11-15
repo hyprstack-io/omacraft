@@ -1,4 +1,5 @@
 #include "isobuilder.h"
+#include "proc.h"
 
 #include <QCoreApplication>
 #include <QDate>
@@ -833,14 +834,26 @@ void IsoBuilder::startPrivileged(const QString &state, const QString &scriptReso
         pkexecArguments = arguments;
     else
         pkexecArguments = QStringList{"/bin/sh", "-c", readResource(scriptResource), "hyprbuildz"} + arguments;
-    m_process.start("pkexec", pkexecArguments);
+    // pkexec needs the shell's polkit agent; it's away while the shell restarts.
+    Proc::whenPolkitAgent(this, [this, state, pkexecArguments](const QString &problem) {
+        if (m_state != state)
+            return; // cancelled while waiting
+        if (!problem.isEmpty()) {
+            removeRun();
+            setStage({}, 0);
+            setState("idle");
+            setError(problem);
+            return;
+        }
+        m_process.start("pkexec", pkexecArguments);
+    });
 }
 
 QString IsoBuilder::pkexecError(int exitCode) {
     if (exitCode == 126)
         return "The password prompt was dismissed, so nothing ran.";
     if (exitCode == 127)
-        return "pkexec couldn't get authorization. Omarchy runs a polkit agent at login; is it still running?";
+        return "pkexec couldn't get authorization: no polkit agent answered. The Omarchy shell runs one; if it was restarting, try again.";
     return {};
 }
 

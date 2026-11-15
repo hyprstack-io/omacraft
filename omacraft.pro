@@ -27,6 +27,7 @@ HEADERS += \
     src/launcher.h \
     src/locklogon.h \
     src/cursoricons.h \
+    src/gnomelook.h \
     src/marketplace.h \
     src/burn.h \
     src/omascii.h \
@@ -67,6 +68,7 @@ SOURCES += \
     src/launcher.cpp \
     src/locklogon.cpp \
     src/cursoricons.cpp \
+    src/gnomelook.cpp \
     src/marketplace.cpp \
     src/burn.cpp \
     src/omascii.cpp \

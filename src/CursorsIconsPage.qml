@@ -16,8 +16,9 @@ Item {
     property bool keysFree: false
     signal openPage(string name)
 
-    property string tab: startTab === "cursors" ? "cursors" : "icons"
-    property string filter: "all"
+    property string tab: String(startTab).startsWith("cursors") ? "cursors" : "icons"
+    // "icons-store" or "cursors-store" opens on the gnome-look view.
+    property string filter: String(startTab).endsWith("-store") ? "store" : "all"
     property string removing: ""
     readonly property bool dialogOpen: removing !== ""
     readonly property var shortcuts: [
@@ -79,7 +80,9 @@ Item {
     component Swatch: Rectangle {
         id: swatch
         property string key
-        readonly property bool chosen: cursorIcons.tintKey === key
+        // "tint" picks the body colour, "outline" the outline's.
+        property string role: "tint"
+        readonly property bool chosen: (role === "outline" ? cursorIcons.outlineKey : cursorIcons.tintKey) === key
         width: 24; height: 24; radius: 12
         color: cursorIcons.themeColors[key] || "transparent"
         border.width: chosen ? 2 : 1
@@ -95,7 +98,7 @@ Item {
             opacity: 0.9
         }
         HoverHandler { id: swatchHover; cursorShape: Qt.PointingHandCursor }
-        TapHandler { onTapped: cursorIcons.setTintKey(swatch.key) }
+        TapHandler { onTapped: swatch.role === "outline" ? cursorIcons.setOutlineKey(swatch.key) : cursorIcons.setTintKey(swatch.key) }
         ToolTip.visible: swatchHover.hovered
         ToolTip.text: swatch.key.replace("_", " ") + "  " + swatch.color
     }
@@ -222,8 +225,15 @@ Item {
                     Chip { text: "All"; chosen: page.filter === "all"; onClicked: page.filter = "all" }
                     Chip { text: "Imported"; chosen: page.filter === "mine"; onClicked: page.filter = "mine" }
                     Chip { text: "System"; chosen: page.filter === "system"; onClicked: page.filter = "system" }
+                    Chip {
+                        objectName: "storeChip"
+                        text: "\u{f01da}  gnome-look"
+                        chosen: page.filter === "store"
+                        onClicked: page.filter = "store"
+                    }
                     Item { Layout.fillWidth: true }
                     Label {
+                        visible: page.filter !== "store"
                         text: page.themes.length + (page.themes.length === 1 ? " theme" : " themes")
                         color: theme.textFaint
                         font.pixelSize: 11
@@ -233,6 +243,7 @@ Item {
                 GridView {
                     id: grid
                     objectName: "themeGrid"
+                    visible: page.filter !== "store"
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     clip: true
@@ -479,6 +490,254 @@ Item {
                         }
                     }
                 }
+
+                // --- gnome-look: the store's latest, a page at a time ---
+                ColumnLayout {
+                    id: store
+                    objectName: "storeView"
+                    visible: page.filter === "store"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    spacing: 8
+
+                    readonly property int rev: gnomeLook.revision
+                    readonly property var items: { rev; return gnomeLook.items(page.tab); }
+                    readonly property bool loading: { rev; return gnomeLook.loading(page.tab); }
+                    readonly property int pageNo: { rev; return gnomeLook.page(page.tab); }
+                    readonly property int pageCount: { rev; return gnomeLook.pages(page.tab); }
+
+                    function ensureLoaded() {
+                        if (visible && items.length === 0 && !loading) gnomeLook.load(page.tab, 0)
+                    }
+                    onVisibleChanged: ensureLoaded()
+                    Component.onCompleted: ensureLoaded()
+                    Connections {
+                        target: page
+                        function onTabChanged() { store.ensureLoaded() }
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Label {
+                            text: (page.tab === "icons" ? "Latest icon themes" : "Latest cursors") + " on gnome-look"
+                                  + (store.pageCount > 0 ? " · page " + (store.pageNo + 1) + " of " + store.pageCount : "")
+                            color: theme.textSoft
+                            font.weight: Font.DemiBold
+                        }
+                        Button {
+                            text: "‹"
+                            flat: true
+                            focusPolicy: Qt.NoFocus
+                            enabled: store.pageNo > 0 && !store.loading
+                            onClicked: gnomeLook.load(page.tab, store.pageNo - 1)
+                            ToolTip.visible: hovered; ToolTip.text: "Newer"
+                        }
+                        Button {
+                            text: "›"
+                            flat: true
+                            focusPolicy: Qt.NoFocus
+                            enabled: store.pageNo + 1 < store.pageCount && !store.loading
+                            onClicked: gnomeLook.load(page.tab, store.pageNo + 1)
+                            ToolTip.visible: hovered; ToolTip.text: "Older"
+                        }
+                        Item { Layout.fillWidth: true }
+                        Button {
+                            objectName: "storeStop"
+                            visible: gnomeLook.working
+                            text: "Stop"
+                            flat: true
+                            focusPolicy: Qt.NoFocus
+                            onClicked: gnomeLook.cancel()
+                        }
+                        AccentButton {
+                            objectName: "storeInstallPage"
+                            text: "Install this page"
+                            enabled: store.items.length > 0 && !gnomeLook.working
+                            onClicked: gnomeLook.installPage(page.tab)
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        visible: text !== ""
+                        text: gnomeLook.error !== "" ? gnomeLook.error : gnomeLook.status
+                        color: gnomeLook.error !== "" ? theme.warning : theme.textMuted
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 3
+                        elide: Text.ElideRight
+                    }
+
+                    GridView {
+                        id: storeGrid
+                        objectName: "storeGrid"
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        readonly property int columns: Math.max(1, Math.floor(width / 380))
+                        cellWidth: Math.floor(width / columns)
+                        cellHeight: 132
+                        model: store.items
+                        ScrollBar.vertical: ScrollBar {}
+
+                        delegate: Item {
+                            id: item
+                            required property var modelData
+                            width: storeGrid.cellWidth
+                            height: storeGrid.cellHeight
+                            readonly property var files: modelData.files || []
+                            readonly property var installed: { store.rev; cursorIcons.cursorThemes; cursorIcons.iconThemes; return gnomeLook.installedFrom(modelData.id); }
+                            readonly property bool inUse: installed.indexOf(page.tab === "icons" ? cursorIcons.iconTheme : cursorIcons.cursorTheme) >= 0
+                            // -1: every variant.
+                            property int fileIndex: -1
+
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.margins: 4
+                                radius: 9
+                                color: tileHover.hovered ? theme.hover : theme.inset
+                                border.color: item.inUse ? theme.accent : theme.border
+                                border.width: item.inUse ? 2 : 1
+                                HoverHandler { id: tileHover }
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 10
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 128
+                                        Layout.fillHeight: true
+                                        radius: 6
+                                        color: theme.card
+                                        clip: true
+                                        Image {
+                                            anchors.fill: parent
+                                            source: item.modelData.preview || ""
+                                            sourceSize.width: 256
+                                            fillMode: Image.PreserveAspectCrop
+                                            asynchronous: true
+                                            opacity: status === Image.Ready ? 1 : 0
+                                            Behavior on opacity { NumberAnimation { duration: 180 } }
+                                        }
+                                        Label {
+                                            anchors.centerIn: parent
+                                            visible: !item.modelData.preview
+                                            text: page.tab === "icons" ? "\u{f0552}" : "\u{f01bf}"
+                                            font.family: "JetBrainsMono Nerd Font"
+                                            font.pixelSize: 26
+                                            color: theme.textFaint
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+                                        spacing: 2
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: item.modelData.name
+                                            color: item.inUse || titleHover.hovered ? theme.accent : theme.text
+                                            font.weight: Font.DemiBold
+                                            font.underline: titleHover.hovered
+                                            elide: Text.ElideRight
+                                            // The item's page on gnome-look: screenshots, notes, licence.
+                                            HoverHandler { id: titleHover; cursorShape: Qt.PointingHandCursor }
+                                            TapHandler { onTapped: Qt.openUrlExternally(item.modelData.page) }
+                                            ToolTip.visible: titleHover.hovered
+                                            ToolTip.text: "Open on gnome-look"
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: [item.modelData.author, item.modelData.version, item.modelData.changed].filter(x => x).join(" · ")
+                                            color: theme.textFaint
+                                            font.pixelSize: 10
+                                            elide: Text.ElideRight
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+                                            text: item.modelData.summary || ""
+                                            color: theme.textMuted
+                                            font.pixelSize: 11
+                                            wrapMode: Text.WordWrap
+                                            elide: Text.ElideRight
+                                            maximumLineCount: 2
+                                        }
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            ComboBox {
+                                                visible: item.files.length > 1 && item.installed.length === 0
+                                                Layout.fillWidth: true
+                                                Layout.maximumWidth: 170
+                                                Layout.minimumWidth: 90
+                                                Layout.preferredHeight: 28
+                                                font.pixelSize: 11
+                                                focusPolicy: Qt.NoFocus
+                                                model: ["All " + item.files.length + " variants"].concat(item.files.map(f => f.name))
+                                                onActivated: index => item.fileIndex = index === 0 ? -1 : item.files[index - 1].index
+                                            }
+                                            Label {
+                                                visible: item.files.length === 0
+                                                text: "Nothing to download here"
+                                                color: theme.textFaint
+                                                font.pixelSize: 11
+                                            }
+                                            Label {
+                                                visible: item.files.length === 1 || (item.files.length > 1 && item.installed.length > 0)
+                                                text: {
+                                                    const kb = item.files.filter(f => item.fileIndex < 0 || f.index === item.fileIndex)
+                                                                         .reduce((sum, f) => sum + (Number(f.kb) || 0), 0);
+                                                    return kb <= 0 ? "" : kb >= 1024 ? (kb / 1024).toFixed(kb >= 10240 ? 0 : 1) + " MB" : kb + " KB";
+                                                }
+                                                color: theme.textFaint
+                                                font.pixelSize: 10
+                                            }
+                                            Item { Layout.fillWidth: true }
+                                            Button {
+                                                visible: item.installed.length > 0
+                                                text: item.inUse ? "In use" : "Use"
+                                                enabled: !item.inUse
+                                                flat: true
+                                                focusPolicy: Qt.NoFocus
+                                                onClicked: page.tab === "icons" ? cursorIcons.useIcons(item.installed[0]) : cursorIcons.useCursor(item.installed[0])
+                                                ToolTip.visible: hovered && item.installed.length > 1
+                                                ToolTip.text: "Installed: " + item.installed.join(", ")
+                                            }
+                                            AccentButton {
+                                                visible: item.installed.length === 0 && item.files.length > 0
+                                                text: "Install"
+                                                enabled: !gnomeLook.working
+                                                onClicked: gnomeLook.install(page.tab, item.modelData.id, item.fileIndex)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        Column {
+                            anchors.centerIn: parent
+                            visible: storeGrid.count === 0
+                            spacing: 8
+                            BusyIndicator { anchors.horizontalCenter: parent.horizontalCenter; running: store.loading; visible: store.loading }
+                            Label {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !store.loading
+                                text: gnomeLook.error !== "" ? "Couldn't load gnome-look" : "Nothing here"
+                                color: theme.textMuted
+                            }
+                            Button {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                visible: !store.loading
+                                text: "Try again"
+                                onClicked: gnomeLook.load(page.tab, store.pageNo)
+                            }
+                        }
+                    }
+                }
             }
 
             // --- the settings beside it ---
@@ -587,8 +846,29 @@ Item {
                                 color: theme.textMuted
                                 font.pixelSize: 11
                                 text: cursorIcons.cursorMode === "follow"
-                                    ? "A copy of " + (cursorIcons.cursorPick || "your cursor") + " painted in the colour below, repainted whenever the theme or wallpaper changes. The outline keeps its own colour."
-                                    : "The cursor's own colours. Tint to theme repaints it from the wallpaper."
+                                    ? "A copy of " + (cursorIcons.cursorPick || "your cursor") + " painted in the colours below, repainted whenever the theme or wallpaper changes."
+                                    : cursorIcons.accentBuilt
+                                        ? "Omarchy-Accent is rebuilt by Cursor Accent after every theme or wallpaper change: its outline takes the theme's accent and its body the background."
+                                        : "The cursor's own colours. Tint to theme repaints it from the wallpaper."
+                            }
+
+                            // The outline: kept, or a theme colour that changes with each wallpaper.
+                            SectionLabel { visible: cursorIcons.cursorMode === "follow"; text: "Outline"; Layout.topMargin: 4 }
+                            Flow {
+                                visible: cursorIcons.cursorMode === "follow"
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Chip {
+                                    objectName: "outlineKeep"
+                                    text: "Keep its own"
+                                    chosen: cursorIcons.outlineKey === "keep"
+                                    onClicked: cursorIcons.setOutlineKey("keep")
+                                }
+                                Repeater {
+                                    model: ["accent", "foreground", "background"].concat(page.tintKeys.slice(2))
+                                        .filter(k => cursorIcons.themeColors[k] !== undefined)
+                                    Swatch { required property string modelData; key: modelData; role: "outline" }
+                                }
                             }
 
                             SectionLabel { text: "Size"; Layout.topMargin: 4 }
@@ -621,7 +901,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 8
                             visible: page.tab === "icons" ? cursorIcons.iconMode === "follow" : cursorIcons.cursorMode === "follow"
-                            SectionLabel { text: "Theme colour"; Layout.topMargin: 4 }
+                            SectionLabel { text: page.tab === "cursors" ? "Body colour" : "Theme colour"; Layout.topMargin: 4 }
                             Flow {
                                 Layout.fillWidth: true
                                 spacing: 8

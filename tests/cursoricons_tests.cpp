@@ -1,6 +1,8 @@
 #include "omacraft_tests.h"
 
 #include "cursoricons.h"
+#include "gnomelook.h"
+#include "proc.h"
 
 #include <QDir>
 #include <QFile>
@@ -91,6 +93,17 @@ void OmacraftTests::cursorIconsReadsAndTintsXCursors() {
     QVERIFY(!XCursor::darkBody(xcursor({{32, 0xffffffff}})));
     QCOMPARE(QColor::fromRgba(XCursor::tintPixel(0xffffffff, red, false)).name(), red.name());
     QCOMPARE(XCursor::tintPixel(0xff000000, red, false), 0xff000000u);
+
+    // An outline colour repaints the edge too, on either kind of cursor.
+    const QColor blue("#2040ff");
+    QCOMPARE(QColor::fromRgba(XCursor::tintPixel(0xffffffff, red, true, blue)).name(), blue.name());
+    QCOMPARE(QColor::fromRgba(XCursor::tintPixel(0xff000000, red, true, blue)).name(), red.name());
+    QCOMPARE(QColor::fromRgba(XCursor::tintPixel(0xff000000, red, false, blue)).name(), blue.name());
+    const QByteArray edged = XCursor::tinted(file, red, true, blue);
+    QCOMPARE(QColor::fromRgba(pixel(edged, XCursor::frames(edged).first(), 0)).name(), blue.name());
+    // A new outline is a new theme name, so the compositor doesn't keep the old one.
+    QCOMPARE(CursorsIcons::tintedId(red, QColor()), QString("omacraft-tinted-ff2020"));
+    QCOMPARE(CursorsIcons::tintedId(red, blue), QString("omacraft-tinted-ff2020-2040ff"));
 }
 
 void OmacraftTests::cursorIconsFindsTheNearestColourVariant() {
@@ -205,6 +218,16 @@ void OmacraftTests::cursorIconsAppliesFollowsAndUndoes() {
     QVERIFY(!QFileInfo::exists(tinted));
     QCOMPARE(icons.cursorSamples(icons.cursorTheme(), 48).size(), 1);
 
+    // The outline can follow the theme too; it's part of the tint's name.
+    icons.setOutlineKey("foreground");
+    QCOMPARE(icons.outlineKey(), QString("foreground"));
+    QCOMPARE(icons.cursorTheme(), QString("omacraft-tinted-3584e4-dddddd"));
+    icons.setOutlineKey("no-such-colour");
+    QCOMPARE(icons.outlineKey(), QString("foreground"));
+    icons.setOutlineKey("keep");
+    QCOMPARE(icons.cursorTheme(), QString("omacraft-tinted-3584e4"));
+    QVERIFY(!icons.accentBuilt());
+
     icons.setCursorSize(48);
     QFile sized(home.filePath(".config/hypr/omacraft_cursor.lua"));
     QVERIFY(sized.open(QIODevice::ReadOnly));
@@ -238,4 +261,86 @@ void OmacraftTests::cursorIconsAppliesFollowsAndUndoes() {
     QVERIFY(!QFileInfo::exists(home.filePath(".local/share/icons/default/index.theme")));
     QVERIFY(!QFileInfo::exists(home.filePath(".config/hypr/omacraft_cursor.lua")));
     QVERIFY(QDir(home.filePath(".local/share/icons")).entryList({"omacraft-tinted-*"}, QDir::Dirs).isEmpty());
+}
+
+void OmacraftTests::gnomeLookReadsAPageOfTheStore() {
+    // The API page: the website's "Latest" tab, ten at a time, by category.
+    const QUrl url = GnomeLook::pageUrl("cursors", 0);
+    QCOMPARE(url.scheme(), QString("https"));
+    QCOMPARE(url.host(), QString("api.gnome-look.org"));
+    QVERIFY(url.query().contains("categories=107"));
+    QVERIFY(url.query().contains("sortmode=new"));
+    QVERIFY(url.query().contains("page=0"));
+    QVERIFY(GnomeLook::pageUrl("icons", 2).query().contains("categories=132"));
+    QVERIFY(GnomeLook::pageUrl("icons", 2).query().contains("page=2"));
+
+    const QByteArray json = R"json({"status":"ok","totalitems":"25","itemsperpage":"10","data":[
+      {"id":"11","name":"  Neat   Icons ","personid":"ann","version":"1.2","changed":"2026-11-14T10:00:00+01:00","score":70,
+       "summary":"<b>Bold</b> &amp; clean<br/>icons",
+       "smallpreviewpic1":"https://images.pling.com/a.png",
+       "downloadlink1":"https://files.pling.com/api/files/download/j/t/neat.tar.xz","downloadname1":"neat.tar.xz",
+       "downloadsize1":2048,"downloadprice1":"0","downloadmd5sum1":"0123456789ABCDEF0123456789abcdef",
+       "downloadlink2":"https://files.pling.com/x/readme.txt","downloadname2":"readme.txt","downloadsize2":1,
+       "downloadlink3":"http://files.pling.com/x/plain.tar.gz","downloadname3":"plain.tar.gz",
+       "downloadlink4":"https://files.pling.com/x/paid.zip","downloadname4":"paid.zip","downloadprice4":"2.5",
+       "downloadlink5":"https://files.pling.com/x/dark.zip","downloadname5":"dark.zip","downloadmd5sum5":"nope"},
+      {"id":"12","name":"Website only","previewpic1":"javascript:alert(1)","detailpage":"http://evil/p"},
+      {"name":"no id"}]})json";
+    int pages = 0;
+    QString why;
+    const QVariantList items = GnomeLook::parsePage(json, &pages, &why);
+    QVERIFY2(why.isEmpty(), qPrintable(why));
+    QCOMPARE(pages, 3);
+    QCOMPARE(items.size(), 2);
+    const QVariantMap neat = items[0].toMap();
+    QCOMPARE(neat.value("name").toString(), QString("Neat Icons"));
+    QCOMPARE(neat.value("changed").toString(), QString("2026-11-14"));
+    QCOMPARE(neat.value("summary").toString(), QString("Bold & clean icons"));
+    QCOMPARE(neat.value("page").toString(), QString("https://www.gnome-look.org/p/11"));
+    // Only https archives that cost nothing; a bad checksum is dropped, not trusted.
+    const QVariantList files = neat.value("files").toList();
+    QCOMPARE(files.size(), 2);
+    QCOMPARE(files[0].toMap().value("name").toString(), QString("neat.tar.xz"));
+    QCOMPARE(files[0].toMap().value("md5").toString(), QString("0123456789abcdef0123456789abcdef"));
+    QCOMPARE(files[0].toMap().value("kb").toLongLong(), 2048);
+    QCOMPARE(files[1].toMap().value("index").toInt(), 5);
+    QVERIFY(files[1].toMap().value("md5").toString().isEmpty());
+    // No files, a script preview and a plain-http page are all refused.
+    const QVariantMap web = items[1].toMap();
+    QVERIFY(web.value("files").toList().isEmpty());
+    QVERIFY(web.value("preview").toString().isEmpty());
+    QCOMPARE(web.value("page").toString(), QString("https://www.gnome-look.org/p/12"));
+
+    QVERIFY(GnomeLook::parsePage("<html>bot check</html>", nullptr, &why).isEmpty());
+    QVERIFY(!why.isEmpty());
+    why.clear();
+    QVERIFY(GnomeLook::parsePage(R"({"status":"failed","message":"too many requests"})", nullptr, &why).isEmpty());
+    QVERIFY(why.contains("too many requests"));
+
+    // Names from the store can't climb out of the download folder.
+    QCOMPARE(GnomeLook::safeFileName("../../.bashrc"), QString("bashrc"));
+    QCOMPARE(GnomeLook::safeFileName("My Theme (v2).tar.gz"), QString("My_Theme__v2_.tar.gz"));
+    QVERIFY(CursorsIcons::isArchiveName("x.TAR.ZST"));
+    QVERIFY(!CursorsIcons::isArchiveName("x.deb"));
+
+    // Installing from a page that isn't loaded does nothing.
+    QTemporaryDir home;
+    CursorsIcons icons(nullptr, home.path(), {}, false);
+    GnomeLook store(&icons, home.path());
+    store.install("icons", 11);
+    QVERIFY(!store.working());
+    QVERIFY(store.installedFrom(11).isEmpty());
+}
+
+void OmacraftTests::procKnowsWhenPolkitCanAsk() {
+    const QByteArray on = R"([{"id":"omarchy.bar","enabled":true},{"id":"omarchy.polkit","enabled":true}])";
+    const QByteArray off = R"([{"id":"omarchy.polkit","enabled":false}])";
+    QCOMPARE(Proc::polkitVerdict(on, true, false), QString());
+    // The shell mid-restart: ask again.
+    QCOMPARE(Proc::polkitVerdict({}, false, false), QString("wait"));
+    // A standalone agent answers for itself.
+    QCOMPARE(Proc::polkitVerdict({}, false, true), QString());
+    QCOMPARE(Proc::polkitVerdict(off, true, true), QString());
+    QVERIFY(Proc::polkitVerdict(off, true, false).contains("setPluginEnabled omarchy.polkit true"));
+    QVERIFY(Proc::polkitVerdict("[]", true, false).contains("no polkit agent"));
 }

@@ -3,6 +3,8 @@
 // HyprCraft configurator and the hyprbuildz ISO builder.
 
 #include <QCoreApplication>
+#include <QFileInfo>
+#include <functional>
 #include <QDir>
 #include <QFile>
 #include <QGuiApplication>
@@ -44,6 +46,7 @@
 #include "portalfilepicker.h"
 #include "syntaxhighlighter.h"
 #include "folders.h"
+#include "gnomelook.h"
 #include "hardware.h"
 #include "theme.h"
 #include "themesync.h"
@@ -92,6 +95,97 @@ int main(int argc, char *argv[]) {
         // choice goes on again, a theme-following one in the new colours.
         CursorsIcons::syncNow();
         return synced;
+    }
+
+    // `omacraft gnome-look list|install icons|cursors [page]`: the store's
+    // latest icon themes or cursors, a page at a time (the first by default),
+    // listed or installed through the same checks as the page's Install.
+    if (argc > 2 && QString(argv[1]) == "gnome-look") {
+        QCoreApplication app(argc, argv);
+        QTextStream out(stdout), err(stderr);
+        const QString verb = argv[2];
+        const QString kind = argc > 3 ? QString(argv[3]) : QString();
+        const int page = argc > 4 ? std::max(1, QString(argv[4]).toInt()) - 1 : 0;
+        if ((verb != "list" && verb != "install") || (kind != "icons" && kind != "cursors")) {
+            err << "usage: omacraft gnome-look list|install icons|cursors [page]" << Qt::endl;
+            return 2;
+        }
+        CursorsIcons icons(nullptr);
+        GnomeLook store(&icons);
+        int code = 0;
+        QObject::connect(&store, &GnomeLook::changed, &app, [&] {
+            static QString last;
+            if (store.status() != last && !store.status().isEmpty())
+                err << (last = store.status()) << Qt::endl;
+        });
+        QObject::connect(&store, &GnomeLook::loaded, &app, [&](const QString &) {
+            if (!store.error().isEmpty()) {
+                err << store.error() << Qt::endl;
+                app.exit(1);
+                return;
+            }
+            const QVariantList items = store.items(kind);
+            out << "gnome-look " << kind << ", page " << page + 1 << " of " << store.pages(kind) << " (newest first):" << Qt::endl;
+            for (const QVariant &v : items) {
+                const QVariantMap item = v.toMap();
+                QStringList files;
+                for (const QVariant &f : item.value("files").toList())
+                    files << f.toMap().value("name").toString();
+                out << "  " << item.value("id").toInt() << "  " << item.value("name").toString()
+                    << (files.isEmpty() ? QString("  (no installable file)") : "  [" + files.join(", ") + "]") << Qt::endl;
+            }
+            if (verb == "list") {
+                app.exit(0);
+                return;
+            }
+            store.installPage(kind);
+            if (!store.working())
+                app.exit(0);
+        });
+        QObject::connect(&store, &GnomeLook::finished, &app, [&](int added, int failed) {
+            if (!store.error().isEmpty())
+                err << store.error() << Qt::endl;
+            out << added << " installed, " << failed << " not." << Qt::endl;
+            code = added > 0 || failed == 0 ? 0 : 1;
+            app.exit(code);
+        });
+        store.load(kind, page);
+        return app.exec();
+    }
+
+    // `omacraft icons import <archive|folder>...`: icon or cursor themes into
+    // ~/.local/share/icons through the page's own importer and its checks,
+    // one after another.
+    if (argc > 3 && QString(argv[1]) == "icons" && QString(argv[2]) == "import") {
+        QCoreApplication app(argc, argv);
+        QTextStream out(stdout), err(stderr);
+        QStringList paths;
+        for (int i = 3; i < argc; ++i)
+            paths << QFileInfo(QString::fromLocal8Bit(argv[i])).absoluteFilePath();
+        CursorsIcons icons(nullptr);
+        int added = 0, failed = 0;
+        std::function<void()> next = [&] {
+            if (paths.isEmpty()) {
+                out << added << " theme" << (added == 1 ? "" : "s") << " added; " << failed << " import"
+                    << (failed == 1 ? "" : "s") << " failed." << Qt::endl;
+                app.exit(failed > 0 && added == 0 ? 1 : 0);
+                return;
+            }
+            icons.importFrom(paths.takeFirst());
+        };
+        QObject::connect(&icons, &CursorsIcons::importDone, &app,
+                         [&](const QString &label, const QStringList &themes, const QString &why) {
+            if (themes.isEmpty()) {
+                ++failed;
+                err << label << ": " << why << Qt::endl;
+            } else {
+                added += themes.size();
+                out << label << ": " << themes.join(", ") << Qt::endl;
+            }
+            QTimer::singleShot(0, &app, next);
+        });
+        QTimer::singleShot(0, &app, next);
+        return app.exec();
     }
 
     // `omacraft pick [tab]` opens the wallpaper picker over the desktop and
@@ -257,6 +351,8 @@ int main(int argc, char *argv[]) {
     // Cursors & Icons: icon and cursor themes, imported and chosen.
     CursorsIcons cursorIcons(&picker);
     QObject::connect(&theme, &Theme::changed, &cursorIcons, &CursorsIcons::themeSwitched);
+    // gnome-look.org's icon themes and cursors, installed through it.
+    GnomeLook gnomeLook(&cursorIcons);
     ThemeSync themeSync(&dock, &animations, &burn, &launcher, &omascii, &wallpaper);
     // Without the keyboard there's nothing for the wallpaper's colours to light.
     const bool alienwareKeys = Hardware::hasAlienwareKeys();
@@ -321,6 +417,7 @@ int main(int argc, char *argv[]) {
     context->setContextProperty("market", &market);
     context->setContextProperty("lockLogon", &lockLogon);
     context->setContextProperty("cursorIcons", &cursorIcons);
+    context->setContextProperty("gnomeLook", &gnomeLook);
     context->setContextProperty("edgeTab", &edgeTab);
     // About Us shows the licence and notices as they're shipped.
     const auto builtIn = [](const QString &path) {
