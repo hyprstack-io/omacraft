@@ -33,6 +33,19 @@ Panel {
   property string busy: ""
   readonly property var cfg: status.settings || {}
   readonly property var paletteCfg: cfg.palette || {}
+  readonly property var schemeHints: ({
+    material: "Material You roles from the wallpaper's key color, like matugen",
+    matugen: "matugen's own Material scheme, seeded with the wallpaper's accent",
+    fidelity: "The accent exactly as it appears in the wallpaper, surfaces tinted with it",
+    wallbash: "The wallpaper's own main colors carry through, like wallbash",
+    pywal: "ANSI colors taken almost straight from the image, like pywal",
+    flavours: "A base16 scheme generated from the image by flavours",
+    complementary: "Surfaces from the wallpaper, accent from the opposite side of the color wheel",
+    triadic: "Three hues evenly spaced around the wallpaper's accent",
+    duotone: "The wallpaper's two most different colors: one for surfaces, one for the accent",
+    neon: "Near-black surfaces with the wallpaper's most vivid color, turned up",
+    classic: "The original Studio palette: neutral surfaces, a single accent"
+  })
   readonly property var colors: status.palette || {}
   readonly property var ui: colors.ui || {}
   readonly property var barStyle: barStatus.style || {}
@@ -377,16 +390,26 @@ Panel {
           width: parent.width
           foreground: root.ink
           label: "Scheme"
-          hint: ({
-            material: "Material You roles: tonal palettes from the wallpaper's key color, like matugen",
-            wallbash: "The wallpaper's own main colors carry through, like wallbash",
-            pywal: "ANSI colors taken almost straight from the image, like pywal",
-            classic: "The original Studio palette"
-          })[root.paletteCfg.scheme || "material"] || ""
+          hint: root.schemeHints[root.paletteCfg.scheme || "material"] || ""
           options: [
             { value: "material", label: "Material" },
+            { value: "fidelity", label: "Fidelity" },
             { value: "wallbash", label: "Wallbash" },
-            { value: "pywal", label: "Pywal" },
+            { value: "pywal", label: "Pywal" }
+          ]
+          value: root.paletteCfg.scheme || "material"
+          onPicked: function(v) { root.setPalette("scheme", v) }
+        }
+
+        LabeledGroup {
+          width: parent.width
+          foreground: root.ink
+          label: "Harmony"
+          options: [
+            { value: "complementary", label: "Comp" },
+            { value: "triadic", label: "Triad" },
+            { value: "duotone", label: "Duo" },
+            { value: "neon", label: "Neon" },
             { value: "classic", label: "Classic" }
           ]
           value: root.paletteCfg.scheme || "material"
@@ -422,18 +445,20 @@ Panel {
           hint: ({
             soft: "Text at 3:1 or more; the bar may sit close to the wallpaper",
             normal: "Text at 4.5:1 or more (WCAG AA); the bar stands clear of the wallpaper",
-            high: "Text at 7:1 or more (WCAG AAA); the strongest separation from the wallpaper"
+            high: "Text at 7:1 or more (WCAG AAA), deeper backgrounds",
+            max: "Text at 9:1 or more on near-black (or near-white) backgrounds; the strongest separation"
           })[root.paletteCfg.contrast || "normal"] || ""
           options: [
             { value: "soft", label: "Soft" },
             { value: "normal", label: "Normal" },
-            { value: "high", label: "High" }
+            { value: "high", label: "High" },
+            { value: "max", label: "Max" }
           ]
           value: root.paletteCfg.contrast || "normal"
           onPicked: function(v) {
             root.setPalette("contrast", v)
             // The bar holds its own text to the same minimum live.
-            if (root.barStyled) root.setBarStyle("minContrast", ({ soft: 3, normal: 4.5, high: 7 })[v])
+            if (root.barStyled) root.setBarStyle("minContrast", ({ soft: 3, normal: 4.5, high: 7, max: 9 })[v])
           }
         }
 

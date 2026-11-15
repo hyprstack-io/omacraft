@@ -16,19 +16,38 @@ Flickable {
   clip: true
   boundsBehavior: Flickable.StopAtBounds
 
+  // Schemes that read the image's own colours, and schemes that arrange
+  // hues around the image's accent. Two rows so neither overflows.
   readonly property var schemeOptions: [
     { value: "material", label: "Material", tooltip: "Material You roles from tonal palettes of the wallpaper's key color" },
-    { value: "matugen", label: "Matugen", tooltip: "matugen's tonal-spot scheme; runs matugen itself when it is installed" },
+    { value: "matugen", label: "Matugen", tooltip: "matugen's tonal-spot scheme seeded with the wallpaper's accent; runs matugen itself when it is installed" },
+    { value: "fidelity", label: "Fidelity", tooltip: "The accent exactly as it appears in the wallpaper, surfaces tinted with it" },
     { value: "wallbash", label: "Wallbash", tooltip: "The wallpaper's own main colors carry through to surfaces and accents, like wallbash" },
     { value: "pywal", label: "Pywal", tooltip: "Terminal colors taken almost straight from the image; runs wal itself when it is installed" },
-    { value: "flavours", label: "Flavours", tooltip: "A base16 scheme from the image; runs flavours itself when it is installed" },
-    { value: "classic", label: "Classic", tooltip: "The original Studio palette" }
+    { value: "flavours", label: "Flavours", tooltip: "A base16 scheme from the image; runs flavours itself when it is installed" }
+  ]
+  readonly property var harmonyOptions: [
+    { value: "complementary", label: "Complementary", tooltip: "Surfaces from the wallpaper, accent from the opposite side of the color wheel" },
+    { value: "triadic", label: "Triadic", tooltip: "Three hues evenly spaced around the wallpaper's accent" },
+    { value: "duotone", label: "Duotone", tooltip: "The wallpaper's two most different colors: one for surfaces, one for the accent" },
+    { value: "neon", label: "Neon", tooltip: "Near-black surfaces with the wallpaper's most vivid color, turned up" },
+    { value: "classic", label: "Classic", tooltip: "The original Studio palette: neutral surfaces, a single accent" }
   ]
 
   readonly property var contrastOptions: [
     { value: "soft", label: "Soft", tooltip: "Text at 3:1 or more; the bar may sit close to the wallpaper" },
     { value: "normal", label: "Normal", tooltip: "Text at 4.5:1 or more (WCAG AA); the bar stands clear of the wallpaper" },
-    { value: "high", label: "High", tooltip: "Text at 7:1 or more (WCAG AAA); the strongest separation" }
+    { value: "high", label: "High", tooltip: "Text at 7:1 or more (WCAG AAA), deeper backgrounds" },
+    { value: "max", label: "Max", tooltip: "Text at 9:1 or more on near-black (or near-white) backgrounds; the strongest separation" }
+  ]
+
+  readonly property var accentSources: [
+    { value: "auto", label: "Auto", tooltip: "The scheme's own pick: usually the color that stands out most in the wallpaper" },
+    { value: "standout", label: "Stand-out", tooltip: "The color the eye picks out: vivid, and big enough to notice" },
+    { value: "dominant", label: "Main", tooltip: "The wallpaper's biggest colorful area" },
+    { value: "vivid", label: "Vivid", tooltip: "The most saturated color in the wallpaper" },
+    { value: "second", label: "Second", tooltip: "The wallpaper's next main color" },
+    { value: "complement", label: "Complement", tooltip: "Opposite the wallpaper's main color, for the most contrast against it" }
   ]
 
   // Material roles shown under the theme palette.
@@ -218,6 +237,21 @@ Flickable {
 
     SettingRow {
       Layout.fillWidth: true
+      label: "Harmony"
+      foreground: page.hub.fg
+      fontFamily: page.hub.fontFamily
+      ButtonGroup {
+        options: page.harmonyOptions
+        value: page.store.paletteSettings.scheme || "material"
+        foreground: page.hub.fg
+        fontFamily: page.hub.fontFamily
+        fontSize: Style.font.bodySmall
+        onChanged: function(v) { page.store.setPaletteOption("palette.scheme", v) }
+      }
+    }
+
+    SettingRow {
+      Layout.fillWidth: true
       label: "Contrast"
       foreground: page.hub.fg
       fontFamily: page.hub.fontFamily
@@ -231,24 +265,28 @@ Flickable {
       }
     }
 
-    // The accent drives borders, selections and highlights everywhere.
+    // The accent drives borders, selections and highlights everywhere:
+    // picked from the wallpaper one of several ways, or a palette color.
     SettingRow {
       Layout.fillWidth: true
-      label: "Accent"
+      label: "Accent from"
       foreground: page.hub.fg
       fontFamily: page.hub.fontFamily
-
-      Button {
-        anchors.verticalCenter: parent.verticalCenter
-        text: "Auto"
-        tooltipText: "The color that stands out most in the wallpaper"
-        fontSize: Style.font.bodySmall
+      ButtonGroup {
+        options: page.accentSources
+        value: page.store.paletteSettings.accent || "auto"
         foreground: page.hub.fg
         fontFamily: page.hub.fontFamily
-        bordered: true
-        active: (page.store.paletteSettings.accent || "auto") === "auto"
-        onClicked: page.store.setPaletteOption("palette.accent", "auto")
+        fontSize: Style.font.bodySmall
+        onChanged: function(v) { page.store.setPaletteOption("palette.accent", v) }
       }
+    }
+
+    SettingRow {
+      Layout.fillWidth: true
+      label: "Or a color"
+      foreground: page.hub.fg
+      fontFamily: page.hub.fontFamily
 
       Repeater {
         model: ["red", "orange", "yellow", "green", "cyan", "blue", "magenta"]

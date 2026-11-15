@@ -98,11 +98,18 @@ DEFAULTS = {
         "color": "",           # hex without '#'
     },
     "transition": {
-        "type": "grow",        # see Background.qml for the list
+        "type": "grow",        # simple fade left right top bottom wipe wave grow center any outer
+                               # slant blinds dissolve slide push zoom blur random none
         "duration": 900,       # ms
-        "easing": "InOutCubic",
-        "direction": "left",   # wipe / slide / push
-        "position": "center",  # grow / outer origin
+        "easing": "InOutCubic",  # a Qt easing name, or "Bezier" for the curve below
+        "bezier": ".54,0,.34,.99",  # x1,y1,x2,y2 when easing is Bezier (swww's default)
+        "direction": "left",   # slide / push; also wipe and blinds when no angle is set
+        "position": "center",  # grow / outer / zoom origin, or "random"
+        # "angle": 45,         # wipe / wave / blinds, degrees (0 left to right, 90 bottom to top) or "random"
+        "wave": [120, 36],     # wave length and height, px
+        "softness": 0,         # 0-1: feathered edges for the wipes, circles, slant and blinds
+        "blinds": 14,          # slat count
+        "block": 48,           # dissolve block size, px
     },
     "fill": "crop",            # crop fit stretch center tile
     "fillColor": "",           # letterbox colour for fit/center; "" = theme background
@@ -111,10 +118,11 @@ DEFAULTS = {
     "palette": {
         "mode": "auto",        # auto dark light
         "style": "balanced",   # balanced vibrant pastel muted mono
-        "accent": "auto",      # auto, or a palette role to use as the accent (blue, magenta, ...)
-        "scheme": "material",  # material matugen wallbash pywal flavours classic
+        "accent": "auto",      # auto standout dominant vivid second complement, or a palette role (blue, ...)
+        "scheme": "material",  # see SCHEMES: material matugen fidelity wallbash pywal flavours
+                               # complementary triadic duotone neon classic
         "engine": "auto",      # auto: the real wal / matugen / flavours when installed; builtin: never
-        "contrast": "normal",  # soft normal high: text minimums and bar/wallpaper separation
+        "contrast": "normal",  # soft normal high max: text minimums, background depth, bar separation
     },
     # Interface parts that keep a regular theme's colors instead of the
     # wallpaper's, e.g. {"terminals": false}. Missing means "follow".
@@ -1197,7 +1205,37 @@ def readable(L, C, H, against, dark, minimum):
     return color
 
 
+def to_oklab(rgb):
+    r, g, b = (srgb_to_linear(v / 255) for v in rgb)
+    l = 0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b
+    m = 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b
+    s = 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b
+    l, m, s = (math.copysign(abs(v) ** (1 / 3), v) for v in (l, m, s))
+    return (0.2104542553 * l + 0.7936177850 * m - 0.0040720468 * s,
+            1.9779984951 * l - 2.4285922050 * m + 0.4505937099 * s,
+            0.0259040371 * l + 0.7827717662 * m - 0.8086757660 * s)
+
+
+def oklab_bin(L, a, b):
+    """Which colour family a pixel belongs to: greys by lightness, colours by
+    hue, lightness and chroma. Fine enough that a small vivid area keeps its
+    own bin instead of being averaged into the grey around it."""
+    C = math.hypot(a, b)
+    band = min(int(L * 6), 5)
+    if C < 0.03:
+        return ("grey", band)
+    hue = int((math.degrees(math.atan2(b, a)) % 360) // 15)
+    return (hue, min(int(L * 4), 3), 0 if C < 0.09 else 1 if C < 0.16 else 2)
+
+
 def sample_image(path):
+    """The image's colours as (pixel count, rgb), one per colour family.
+
+    Pixels are grouped in OKLab and each group is averaged in OKLab, so a
+    group's colour is a colour actually in the image. Median cut, used
+    before, split by pixel count and averaged a small saturated area (a
+    logo, a car's paint, a neon sign) into its surroundings, so the accent
+    came out duller and sometimes a different hue from the one you see."""
     try:
         from PIL import Image
     except ImportError:
@@ -1205,12 +1243,23 @@ def sample_image(path):
     with Image.open(path) as img:
         img = img.convert("RGB")
         img.thumbnail((160, 160))
-        quant = img.quantize(colors=24, method=Image.Quantize.MEDIANCUT)
-        palette = quant.getpalette()
-        counts = quant.getcolors() or []
+        # 6 bits a channel caps the distinct colours to convert.
+        img = img.point(lambda v: v & 0xFC)
+        counts = img.getcolors(img.width * img.height) or []
+    groups = {}
+    for count, rgb in counts:
+        L, a, b = to_oklab(rgb)
+        g = groups.setdefault(oklab_bin(L, a, b), [0, 0.0, 0.0, 0.0])
+        g[0] += count
+        g[1] += L * count
+        g[2] += a * count
+        g[3] += b * count
     out = []
-    for count, index in counts:
-        out.append((count, tuple(palette[index * 3:index * 3 + 3])))
+    for n, L, a, b in groups.values():
+        L, a, b = L / n, a / n, b / n
+        rgb = [min(max(linear_to_srgb(min(max(v, 0.0), 1.0)), 0.0), 1.0) for v in
+               oklch_to_linear(L, math.hypot(a, b), math.degrees(math.atan2(b, a)))]
+        out.append((n, tuple(round(v * 255) for v in rgb)))
     return out
 
 
@@ -1237,30 +1286,39 @@ ANSI_HUES = {
 
 STYLES = {
     #            ansi chroma, accent chroma range, neutral tint, hue pull toward image
-    "balanced": {"chroma": 0.13, "accent": (0.09, 0.16), "tint": 0.022, "pull": 0.55},
-    "vibrant":  {"chroma": 0.18, "accent": (0.14, 0.22), "tint": 0.030, "pull": 0.45},
-    "pastel":   {"chroma": 0.085, "accent": (0.06, 0.10), "tint": 0.018, "pull": 0.55, "lift": 0.06},
+    "balanced": {"chroma": 0.13, "accent": (0.09, 0.20), "tint": 0.022, "pull": 0.55},
+    "vibrant":  {"chroma": 0.18, "accent": (0.14, 0.26), "tint": 0.030, "pull": 0.45},
+    "pastel":   {"chroma": 0.085, "accent": (0.06, 0.11), "tint": 0.018, "pull": 0.55, "lift": 0.06},
     "muted":    {"chroma": 0.07, "accent": (0.04, 0.08), "tint": 0.012, "pull": 0.70},
     "mono":     {"chroma": 0.035, "accent": (0.03, 0.06), "tint": 0.010, "pull": 0.90},
 }
 
 
 # How each scheme turns the image into roles.
+#   family     which arrangement extract_palette builds (see there)
 #   tint       multiplier on how much of the image's hue the neutrals carry
 #   pull       how far ANSI hues move toward the image's own (None: the style's)
 #   fidelity   ANSI chroma follows the image more closely
 #   harmonize  Material-style: rotate each role hue at most this many degrees
-#              toward the source colour, so red stays red but belongs to the image
+#              toward the accent, so red stays red but belongs to the image
+#   chroma     multiplier on ANSI chroma
+#   depth      extra background darkness (dark) or brightness (light)
 SCHEMES = {
-    "material": {"tint": 1.0, "pull": None, "fidelity": False, "harmonize": 15},
-    "wallbash": {"tint": 1.8, "pull": 0.75, "fidelity": True, "harmonize": None},
-    "pywal":    {"tint": 1.4, "pull": 0.95, "fidelity": True, "harmonize": None},
-    "classic":  {"tint": 1.0, "pull": None, "fidelity": False, "harmonize": None},
-    # matugen is Material You's tonal-spot scheme, so its built-in fallback is
-    # the material one; flavours builds a base16 scheme, closest to pywal's
-    # fidelity but with neutrals that keep the image's average hue.
-    "matugen":  {"tint": 1.0, "pull": None, "fidelity": False, "harmonize": 15},
-    "flavours": {"tint": 1.2, "pull": 0.85, "fidelity": True, "harmonize": None},
+    "material":      {"family": "material", "tint": 1.0, "pull": None, "fidelity": False, "harmonize": 15},
+    # matugen is Material You's tonal-spot scheme, so its built-in fallback is material.
+    "matugen":       {"family": "material", "tint": 1.0, "pull": None, "fidelity": False, "harmonize": 15},
+    "fidelity":      {"family": "fidelity", "tint": 1.8, "pull": 0.6, "fidelity": True, "harmonize": 25},
+    "wallbash":      {"family": "wallbash", "tint": 2.4, "pull": 0.75, "fidelity": True, "harmonize": None},
+    "pywal":         {"family": "pywal", "tint": 1.6, "pull": 1.0, "fidelity": True, "harmonize": None},
+    "flavours":      {"family": "flavours", "tint": 1.3, "pull": 0.85, "fidelity": True, "harmonize": None},
+    "complementary": {"family": "complementary", "tint": 1.6, "pull": 0.25, "fidelity": False, "harmonize": None,
+                      "chroma": 1.1},
+    "triadic":       {"family": "triadic", "tint": 1.2, "pull": 0.3, "fidelity": False, "harmonize": None,
+                      "chroma": 1.1},
+    "duotone":       {"family": "duotone", "tint": 2.6, "pull": 0.6, "fidelity": True, "harmonize": None},
+    "neon":          {"family": "neon", "tint": 0.6, "pull": 0.15, "fidelity": False, "harmonize": None,
+                      "chroma": 1.55, "depth": 0.07},
+    "classic":       {"family": "classic", "tint": 0.35, "pull": 0.0, "fidelity": False, "harmonize": None},
 }
 
 # Schemes that can hand the work to a real program when it is installed.
@@ -1268,16 +1326,24 @@ SCHEMES = {
 # give (wallbash's set, Material roles from pywal, ...).
 ENGINE_TOOLS = {"pywal": "wal", "matugen": "matugen", "flavours": "flavours"}
 
+# Where the accent comes from. "auto" lets the scheme decide (the colour that
+# stands out most for most schemes); a palette role (blue, bright_magenta,
+# ...) takes that role's colour.
+ACCENT_SOURCES = ("auto", "standout", "dominant", "vivid", "second", "complement")
+
 # Minimum WCAG contrast ratios per level.
 #   text  accents and ANSI colours on the background
 #   body  the main foreground on the background
 #   bar   bar text on every bar segment
 #   gap   OKLCH lightness distance between bar segments and the wallpaper edge
 #         the bar sits on, so the bar does not melt into the image
+#   depth how much darker (dark mode) or brighter (light mode) the
+#         backgrounds sit, so surfaces separate further from text
 CONTRAST = {
-    "soft":   {"text": 3.0, "body": 7.0, "bar": 3.5, "gap": 0.14},
-    "normal": {"text": 4.5, "body": 9.0, "bar": 4.5, "gap": 0.22},
-    "high":   {"text": 6.0, "body": 12.0, "bar": 7.0, "gap": 0.32},
+    "soft":   {"text": 3.0, "body": 7.0, "bar": 3.5, "gap": 0.14, "depth": -0.02},
+    "normal": {"text": 4.5, "body": 9.0, "bar": 4.5, "gap": 0.22, "depth": 0.0},
+    "high":   {"text": 7.0, "body": 12.0, "bar": 7.0, "gap": 0.32, "depth": 0.035},
+    "max":    {"text": 9.0, "body": 16.0, "bar": 10.0, "gap": 0.40, "depth": 0.08},
 }
 
 
@@ -1429,6 +1495,54 @@ def edges_with_magick(path):
     return out
 
 
+def accent_candidates(colors, hues):
+    """The image's candidate accent colours, by how they are picked."""
+    colourful = [c for c in colors if c["C"] >= 0.045 and c["w"] >= 0.0015] \
+        or [c for c in colors if c["C"] >= 0.025] or colors
+
+    # Stands out: chroma counts most, area some, and colours too dark or too
+    # pale to carry an accent count less. A big dull area loses to a small
+    # vivid one, which is what the eye picks out as the image's accent.
+    def standout(c):
+        return (c["w"] ** 0.35) * (c["C"] ** 1.5) * (1.25 - abs(c["L"] - 0.6))
+
+    picks = {"standout": max(colourful, key=standout)}
+    picks["vivid"] = max(colourful, key=lambda c: c["C"] * (1.1 - abs(c["L"] - 0.6)))
+    picks["dominant"] = hues[0] if hues else picks["standout"]
+    rest = [h for h in hues if hue_distance(h["H"], picks["dominant"]["H"]) >= 40]
+    picks["second"] = rest[0] if rest else dict(picks["dominant"], H=(picks["dominant"]["H"] + 150) % 360)
+    picks["complement"] = dict(picks["dominant"], H=(picks["dominant"]["H"] + 180) % 360,
+                               C=max(picks["dominant"]["C"], 0.08))
+    return picks
+
+
+def farthest_colour(colors, anchor):
+    """The substantial image colour most unlike `anchor`: duotone's partner."""
+    pool = [c for c in colors if c["C"] >= 0.04 and c["w"] >= 0.004] or [c for c in colors if c["C"] >= 0.025]
+    if not pool:
+        return None
+    return max(pool, key=lambda c: (hue_distance(c["H"], anchor["H"]) / 180 + abs(c["L"] - anchor["L"]))
+               * (c["w"] ** 0.25) * c["C"] ** 0.5)
+
+
+def accent_tone(src, style, scheme, dark, lift):
+    """Lightness and chroma for an accent picked from the image: as close to
+    the colour in the image as the mode allows, then contrast decides."""
+    lo, hi = style["accent"]
+    if dark:
+        L = min(max(src["L"], 0.64), 0.86) + lift
+    else:
+        L = min(max(src["L"], 0.38), 0.58) - lift / 2
+    # Lifting a dark colour to a readable lightness at the same chroma
+    # washes it out (maroon turns dusty pink); scaling chroma with the lift
+    # keeps its saturation, so the accent looks like the colour you see.
+    chroma = src["C"] * max(1.0, min(2.4, L / max(src["L"], 0.05)))
+    chroma = min(max(chroma, lo), hi)
+    if scheme["family"] == "neon":
+        chroma = max(chroma, min(0.24, hi * 1.25))
+    return L, chroma
+
+
 def extract_palette(path, options):
     samples = sample_image(path)
     if not samples:
@@ -1443,18 +1557,18 @@ def extract_palette(path, options):
     requested = options.get("scheme", "material")
     requested = requested if requested in SCHEMES else "material"
     scheme = SCHEMES[requested]
-    # The branches below know four families; matugen is material's.
-    scheme_id = "material" if requested == "matugen" else requested
+    family = scheme["family"]
     level = options.get("contrast", "normal")
     level = level if level in CONTRAST else "normal"
     levels = CONTRAST[level]
     avg_l = sum(c["w"] * c["L"] for c in colors)
     mode = options.get("mode", "auto")
     dark = (avg_l < 0.62) if mode == "auto" else (mode != "light")
+    accent_choice = options.get("accent", "auto") or "auto"
 
     # Dominant hue: circular mean of the colourful samples, weighted by area x chroma.
     sx = sy = 0.0
-    chromatic = [c for c in colors if c["C"] > 0.025]
+    chromatic = [c for c in colors if c["C"] > 0.012]
     for c in chromatic:
         weight = c["w"] * c["C"]
         sx += weight * math.cos(math.radians(c["H"]))
@@ -1462,29 +1576,49 @@ def extract_palette(path, options):
     base_hue = math.degrees(math.atan2(sy, sx)) % 360 if chromatic else 250
     hues = dominant_hues(colors)
     image_chroma = sum(c["w"] * c["C"] for c in colors)
+    picks = accent_candidates(colors, hues)
+    main = picks["dominant"]
+    if family in ("wallbash", "duotone", "fidelity"):
+        # Surfaces carry the image's main colour, not just its average,
+        # which in a mostly dark image is close to grey.
+        image_chroma = max(image_chroma, main["C"] * 0.45)
     tint = min(style["tint"] * scheme["tint"], max(0.006, image_chroma * 0.4 * scheme["tint"]))
 
-    # Surfaces take their hue from the image: wallbash from its biggest
-    # colourful area, pywal from its darkest (or lightest) substantial colour.
+    # The accent the scheme would pick by itself.
+    if family == "wallbash":
+        accent_src = main
+    elif family == "complementary":
+        accent_src = picks["complement"]
+    elif family == "duotone":
+        accent_src = farthest_colour(colors, main)
+        if not accent_src or hue_distance(accent_src["H"], main["H"]) < 60:
+            accent_src = picks["second"]
+    elif family == "neon":
+        accent_src = picks["vivid"]
+    else:
+        accent_src = picks["standout"]
+    if accent_choice in picks:
+        accent_src = picks[accent_choice]
+    lift = style.get("lift", 0.0)
+    L_accent, accent_c = accent_tone(accent_src, style, scheme, dark, lift)
+    accent_h = accent_src["H"] if accent_src["C"] > 0.02 else base_hue
+
+    # Surfaces take their hue from the image: material from the accent's
+    # source colour, wallbash, complementary, triadic and duotone from its
+    # biggest colourful area, pywal from its darkest (or lightest)
+    # substantial colour, the rest from the image's average hue.
     neutral_hue = base_hue
-    if scheme_id == "wallbash" and hues:
-        neutral_hue = hues[0]["H"]
-    elif scheme_id == "pywal":
+    if family in ("material", "fidelity"):
+        neutral_hue = accent_h
+    elif family in ("wallbash", "complementary", "triadic", "duotone") and hues:
+        neutral_hue = main["H"]
+    elif family in ("pywal", "flavours"):
         substantial = [c for c in colors if c["w"] > 0.02] or colors
         edge = (min if dark else max)(substantial, key=lambda c: c["L"])
-        if edge["C"] > 0.02:
+        if edge["C"] > 0.015:
             neutral_hue = edge["H"]
 
-    # Accent: the colour that stands out most, area and chroma together;
-    # wallbash takes the image's main colour instead.
-    def accent_score(c):
-        return (c["w"] ** 0.5) * c["C"] * (1.2 - abs(c["L"] - 0.62))
-    accent_src = hues[0] if scheme_id == "wallbash" and hues else max(colors, key=accent_score)
-    lo, hi = style["accent"]
-    accent_c = min(max(accent_src["C"] * 1.1, lo), hi)
-    accent_h = accent_src["H"] if accent_src["C"] > 0.03 else base_hue
-    lift = style.get("lift", 0.0)
-
+    depth = levels["depth"] + scheme.get("depth", 0.0)
     if dark:
         L_bg, L_fg = 0.19, 0.91
         neutrals = {
@@ -1493,7 +1627,9 @@ def extract_palette(path, options):
             "dark_foreground": 0.68, "light_foreground": 0.86, "foreground": L_fg,
             "bright_foreground": 0.96,
         }
-        L_ansi, L_bright, L_accent = 0.72 + lift, 0.80 + lift, 0.74 + lift
+        for key in ("darker_background", "dark_background", "background", "lighter_background"):
+            neutrals[key] = max(0.04, neutrals[key] - depth)
+        L_ansi, L_bright = 0.72 + lift, 0.80 + lift
     else:
         L_bg, L_fg = 0.965, 0.30
         neutrals = {
@@ -1502,7 +1638,11 @@ def extract_palette(path, options):
             "dark_foreground": 0.48, "light_foreground": 0.36, "foreground": L_fg,
             "bright_foreground": 0.20,
         }
-        L_ansi, L_bright, L_accent = 0.54 - lift / 2, 0.47 - lift / 2, 0.55
+        for key in ("darker_background", "dark_background", "background", "lighter_background"):
+            neutrals[key] = min(1.0, neutrals[key] + depth * 0.45)
+        L_ansi, L_bright = 0.54 - lift / 2, 0.47 - lift / 2
+    if family == "neon":
+        L_ansi, L_bright = (L_ansi + 0.04, L_bright + 0.04) if dark else (L_ansi - 0.03, L_bright - 0.03)
 
     palette = {"mode": "dark" if dark else "light"}
     for key, L in neutrals.items():
@@ -1513,31 +1653,35 @@ def extract_palette(path, options):
     palette["foreground"] = readable(L_fg, tint * 0.6, neutral_hue, bg, dark, levels["body"])
     palette["muted"] = readable(neutrals["muted"], tint, neutral_hue, bg, dark, 3)
     palette["accent"] = readable(L_accent, accent_c, accent_h, bg, dark, levels["text"])
-    if scheme_id != "classic":
-        # Selections carry the accent, as a Material container does, so a
-        # chosen row reads as chosen rather than as more background.
-        palette["selection"] = oklch_to_hex(neutrals["selection"], max(tint * 2, accent_c * 0.45), accent_h)
 
+    # The harmony schemes lean each ANSI colour toward the nearest of their
+    # key hues, so the terminal shares the scheme's shape.
+    anchors = {"complementary": [accent_h, main["H"]],
+               "triadic": [accent_h, (accent_h + 120) % 360, (accent_h + 240) % 360],
+               "duotone": [accent_h, main["H"]]}.get(family)
     pull = scheme["pull"] if scheme["pull"] is not None else style["pull"]
+    ansi_chroma = min(style["chroma"] * scheme.get("chroma", 1.0), 0.26)
     for name, canonical in ANSI_HUES.items():
         near = [c for c in colors if c["C"] > 0.04 and hue_distance(c["H"], canonical) < 40]
-        if near:
+        if near and pull > 0:
             src = max(near, key=lambda c: c["w"] * c["C"])
             if scheme["harmonize"]:
                 hue = harmonize(canonical, src["H"], scheme["harmonize"])
             else:
                 hue = mix_hue(canonical, src["H"], pull)
             if scheme["fidelity"]:
-                chroma = min(max(src["C"], style["chroma"] * 0.6), style["chroma"] * 1.6)
+                chroma = min(max(src["C"], ansi_chroma * 0.6), ansi_chroma * 1.6)
             else:
-                chroma = min(max(src["C"], style["chroma"] * 0.75), style["chroma"] * 1.25)
+                chroma = min(max(src["C"], ansi_chroma * 0.75), ansi_chroma * 1.25)
         else:
             # Not in the image: keep the role's hue, lean slightly toward the image.
             if scheme["harmonize"]:
                 hue = harmonize(canonical, accent_h, scheme["harmonize"])
             else:
                 hue = mix_hue(canonical, base_hue, 0.12 * pull)
-            chroma = style["chroma"]
+            chroma = ansi_chroma
+        if anchors:
+            hue = harmonize(hue, min(anchors, key=lambda a: hue_distance(a, hue)), 22)
         palette[name] = readable(L_ansi, chroma, hue, bg, dark, levels["text"])
         if name != "orange":
             palette[f"bright_{name}"] = readable(L_bright, chroma * 1.08, hue, bg, dark,
@@ -1545,20 +1689,50 @@ def extract_palette(path, options):
 
     palette["brown"] = oklch_to_hex(0.48 if dark else 0.42, 0.06, mix_hue(60, base_hue, 0.2))
 
+    # A palette role named as the accent replaces the picked one, and the
+    # selection and Material roles below follow it.
+    if accent_choice in ACCENT_ROLES and accent_choice in palette:
+        palette["accent"] = palette[accent_choice]
+        _, accent_c, accent_h = rgb_to_oklch(hex_to_rgb(palette["accent"]))
+    if family != "classic":
+        # Selections carry the accent, as a Material container does, so a
+        # chosen row reads as chosen rather than as more background.
+        palette["selection"] = oklch_to_hex(neutrals["selection"], max(tint * 2, accent_c * 0.45), accent_h)
+
     # Tonal palettes behind the Material roles. Material derives secondary and
-    # tertiary from the source colour; wallbash and pywal use the image's
-    # next biggest colours.
+    # tertiary from the source colour; the image-led schemes use the image's
+    # next biggest colours; the harmony schemes place them around the wheel.
+    lo, hi = style["accent"]
     primary = (accent_h, accent_c)
     others = [h for h in hues if hue_distance(h["H"], accent_h) >= 30]
-    if scheme_id in ("material", "classic") or not others:
+
+    def image_tone(c):
+        return (c["H"], min(max(c["C"], 0.04), hi))
+    if family == "complementary":
+        secondary = (main["H"], min(max(main["C"], 0.05), hi))
+        tertiary = ((accent_h + 30) % 360, accent_c * 0.8)
+    elif family == "triadic":
+        secondary = ((accent_h + 120) % 360, accent_c * 0.85)
+        tertiary = ((accent_h + 240) % 360, accent_c * 0.85)
+    elif family == "duotone":
+        secondary = image_tone(main)
+        tertiary = (mix_hue(accent_h, main["H"], 0.5), accent_c * 0.6)
+    elif family == "neon":
+        secondary = ((accent_h + 180) % 360, accent_c)
+        tertiary = ((accent_h + 90) % 360, accent_c * 0.9)
+    elif family == "fidelity":
+        secondary = (accent_h, max(0.03, accent_c * 0.6))
+        tertiary = image_tone(others[0]) if others else ((accent_h + 60) % 360, accent_c * 0.75)
+    elif family in ("material", "classic") or not others:
         secondary = (accent_h, max(0.02, accent_c * 0.4))
-    else:
-        secondary = (others[0]["H"], min(max(others[0]["C"], 0.04), hi))
-    if scheme_id in ("material", "classic") or len(others) < 2:
         tertiary = ((accent_h + 60) % 360, accent_c * 0.75)
     else:
-        tertiary = (others[1]["H"], min(max(others[1]["C"], 0.04), hi))
+        secondary = image_tone(others[0])
+        tertiary = image_tone(others[1]) if len(others) > 1 else ((accent_h + 60) % 360, accent_c * 0.75)
     palette["ui"] = ui_roles(dark, primary, secondary, tertiary, (neutral_hue, tint), level)
+    if family in ("fidelity", "neon", "duotone", "complementary", "triadic"):
+        # The Material primary is the accent itself, not a re-toned copy.
+        palette["ui"]["primary"] = palette["accent"]
     palette["wallbash"] = wallbash_set(colors, hues, dark, level)
     try:
         palette["edges"] = sample_edges(path)
@@ -1566,10 +1740,11 @@ def extract_palette(path, options):
         palette["edges"] = {}
     palette["scheme"] = requested
     palette["contrast"] = level
-    palette["_hue"] = round(accent_h, 1)
+    palette["accentSource"] = accent_choice
     palette["engine"] = "built-in"
     if options.get("engine", "auto") != "builtin" and requested in ENGINE_TOOLS:
-        apply_engine(palette, path, requested, dark, levels)
+        apply_engine(palette, path, requested, dark, levels, accent_choice)
+    palette["_hue"] = round(rgb_to_oklch(hex_to_rgb(palette["accent"]))[2], 1)
     return palette
 
 
@@ -1591,7 +1766,12 @@ def tool_versions():
 def run_tool(command, timeout=60):
     result = subprocess.run(command, capture_output=True, text=True, timeout=timeout)
     if result.returncode != 0:
-        lines = (result.stderr or result.stdout).strip().splitlines()
+        # The last line that says something: Rust tools end with backtrace
+        # hints, and some colour their errors.
+        text = re.sub(r"\x1b\[[0-9;]*m", "", result.stderr or result.stdout)
+        noise = ("run with", "backtrace", "location:", "error:")
+        lines = [re.sub(r"^\s*\d+:\s*", "", l).strip() for l in text.splitlines()]
+        lines = [l for l in lines if l and not l.lower().startswith(noise)]
         raise RuntimeError(lines[-1] if lines else f"{command[0]} exited with {result.returncode}")
     return result.stdout
 
@@ -1634,10 +1814,40 @@ def matugen_value(entry, mode):
     return ""
 
 
-def matugen_engine(path, dark):
+# matugen's --contrast (-1..1) for each contrast level.
+# Gentler than matugen's full range: at 1 its primary turns almost white,
+# and the contrast floor below holds the ratios anyway.
+MATUGEN_CONTRAST = {"soft": "-0.2", "normal": "0", "high": "0.25", "max": "0.5"}
+
+
+def matugen_engine(path, dark, source=None, level="normal"):
+    """matugen's tonal-spot scheme, built around `source`: the accent picked
+    from the image. Left to itself matugen scores the image's colours its own
+    way and can build the scheme around a colour that isn't the one you see
+    (a green in a black-and-gold image); with no source it does that."""
     mode = "dark" if dark else "light"
-    raw = run_tool(["matugen", "image", str(path), "--json", "hex", "--dry-run", "-m", mode,
-                    "-t", "scheme-tonal-spot"])
+    common = ["--json", "hex", "--dry-run", "-m", mode, "-t", "scheme-tonal-spot"]
+    contrast_args = ["--contrast", MATUGEN_CONTRAST.get(level, "0")]
+    attempts = []
+    if source:
+        attempts.append(["matugen", "color", "hex", source] + common)
+    # matugen 4 stops to ask which source colour to use when an image has
+    # several and there is no terminal; index 0 is its best-scored one.
+    # Older releases don't know the flag and always took that one.
+    attempts += [["matugen", "image", str(path)] + common + ["--source-color-index", "0"],
+                 ["matugen", "image", str(path)] + common]
+    raw, error = None, None
+    for command in attempts:
+        for extra in (contrast_args, []):
+            try:
+                raw = run_tool(command + extra)
+                break
+            except RuntimeError as failed:
+                error = error or failed
+        if raw is not None:
+            break
+    if raw is None:
+        raise error
     data = json.loads(raw[raw.find("{"):])
     colors = data.get("colors") or {}
     if isinstance(colors.get(mode), dict) and "primary" in colors[mode]:
@@ -1676,26 +1886,44 @@ def flavours_engine(path, dark):
 ENGINES = {"pywal": pywal_engine, "matugen": matugen_engine, "flavours": flavours_engine}
 
 
-def apply_engine(palette, path, scheme_id, dark, levels):
+def apply_engine(palette, path, scheme_id, dark, levels, accent_choice="auto"):
     program = ENGINE_TOOLS[scheme_id]
     if not shutil.which(program):
         palette["engineNote"] = f"{program} isn't installed; using the built-in {scheme_id} scheme"
         return
     try:
-        found = ENGINES[scheme_id](path, dark)
+        if scheme_id == "matugen":
+            found = matugen_engine(path, dark, palette["accent"], palette.get("contrast", "normal"))
+        else:
+            found = ENGINES[scheme_id](path, dark)
     except Exception as error:  # a tool's failure must never block a theme
         palette["engineNote"] = f"{program} failed ({error}); using the built-in {scheme_id} scheme"
         return
+    picked = palette["accent"]
     ui = found.pop("ui", None)
     if ui:
         palette["ui"] = {**palette.get("ui", {}), **ui}
     for key, value in found.items():
         if value:
             palette[key] = value
-    if scheme_id == "pywal":
-        # pywal picks no accent; its most colourful ANSI colour stands out most.
-        palette["accent"] = max((palette[k] for k in ANSI_HUES if k in palette),
-                                key=lambda h: rgb_to_oklch(hex_to_rgb(h))[1])
+    if scheme_id in ("pywal", "flavours") and accent_choice == "auto":
+        # Neither tool names an accent (flavours' base0D is just its blue
+        # slot), so take the tool's colour nearest in hue to the one the
+        # image's accent was picked from, preferring the more colourful.
+        _, _, want = rgb_to_oklch(hex_to_rgb(picked))
+
+        def closeness(h):
+            _, C, H = rgb_to_oklch(hex_to_rgb(h))
+            return C - hue_distance(H, want) / 180 * 0.25
+        pool = [palette[k] for k in ANSI_HUES if k in found] \
+            + [palette[f"bright_{k}"] for k in ANSI_HUES if f"bright_{k}" in found]
+        if pool:
+            palette["accent"] = max(pool, key=closeness)
+    if accent_choice in ACCENT_ROLES and accent_choice in palette:
+        palette["accent"] = palette[accent_choice]
+    elif accent_choice != "auto":
+        # An accent the user picked from the image wins over the tool's.
+        palette["accent"] = picked
     # The tool's colours, held to the same floor as the built-in ones.
     bg = palette["background"]
     palette["foreground"] = ensure(palette["foreground"], bg, levels["body"])
@@ -1706,7 +1934,6 @@ def apply_engine(palette, path, scheme_id, dark, levels):
             palette[name] = ensure(palette[name], bg, levels["text"])
         if f"bright_{name}" in palette:
             palette[f"bright_{name}"] = ensure(palette[f"bright_{name}"], bg, max(5.5, levels["text"] + 1))
-    palette["_hue"] = round(rgb_to_oklch(hex_to_rgb(palette["accent"]))[2], 1)
     palette["engine"] = program
 
 
@@ -1835,9 +2062,6 @@ COLOR_ORDER = [
 
 def build_theme(path, settings):
     palette = extract_palette(path, settings["palette"])
-    role = settings["palette"].get("accent", "auto")
-    if role in ACCENT_ROLES:
-        palette["accent"] = palette[role]
     THEME_DIR.mkdir(parents=True, exist_ok=True)
 
     lines = [f"# Generated by hyprskin from {path.name}", f'mode = "{palette["mode"]}"', ""]
@@ -2001,7 +2225,7 @@ def cmd_targets(args):
     } for t in TARGETS]
     out = {"targets": rows, "keepTheme": settings.get("keepTheme", ""),
            "keepSource": keep_source(settings), "themes": theme_slugs(),
-           "accentRoles": list(ACCENT_ROLES)}
+           "accentRoles": list(ACCENT_ROLES), "accentSources": list(ACCENT_SOURCES)}
     if "--json" in args:
         print(json.dumps(out))
     else:
