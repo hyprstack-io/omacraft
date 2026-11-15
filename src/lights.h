@@ -33,6 +33,7 @@ class Lights : public QObject {
     Q_PROPERTY(int brightness READ brightness NOTIFY changed)
     Q_PROPERTY(int vivid READ vivid NOTIFY changed)
     Q_PROPERTY(QString word READ word NOTIFY changed)
+    Q_PROPERTY(QString marquee READ marquee NOTIFY changed)
     Q_PROPERTY(QString chassis READ chassis NOTIFY changed)
     Q_PROPERTY(QString brush READ brush NOTIFY brushChanged)
     Q_PROPERTY(int paintedCount READ paintedCount NOTIFY changed)
@@ -77,6 +78,7 @@ public:
     int brightness() const { return m_scene.brightness; }
     int vivid() const { return m_scene.vivid; }
     QString word() const { return m_scene.word; }
+    QString marquee() const { return m_scene.marquee; }
     QString chassis() const { return m_scene.chassis; }
     QString brush() const { return m_brush; }
     int paintedCount() const { return m_scene.paint.size(); }
@@ -116,6 +118,8 @@ public:
     Q_INVOKABLE void setBrightness(int brightness);
     Q_INVOKABLE void setVivid(int vivid);
     Q_INVOKABLE void setWord(const QString &word);
+    // The scrolling text; switches to that animation when another is showing.
+    Q_INVOKABLE void setMarquee(const QString &text);
     Q_INVOKABLE void setChassis(const QString &chassis);
 
     // Painting: the brush is a slot ("@0".."@3") or a #rrggbb.

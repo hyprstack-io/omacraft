@@ -29,6 +29,8 @@ struct Scene {
     int vivid = 40;
     // The word the "Spell" design lights.
     QString word = "OMARCHY";
+    // The text the "Scrolling text" animation runs across the keys.
+    QString marquee = "OMACRAFT";
     // Painted keys: key id to "#rrggbb", or "@0".."@3" for a slot, which
     // then follows the theme like a design does.
     QHash<QString, QString> paint;

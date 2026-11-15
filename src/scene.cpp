@@ -23,6 +23,7 @@ QJsonObject Scene::toJson() const {
         {"brightness", brightness},
         {"vivid", vivid},
         {"word", word},
+        {"marquee", marquee},
         {"paint", painted},
         {"chassis", chassis},
     };
@@ -47,6 +48,7 @@ Scene Scene::fromJson(const QJsonObject &json) {
     scene.brightness = std::clamp(json.value("brightness").toInt(scene.brightness), 0, 100);
     scene.vivid = std::clamp(json.value("vivid").toInt(scene.vivid), 0, 100);
     scene.word = json.value("word").toString(scene.word).left(32);
+    scene.marquee = json.value("marquee").toString(scene.marquee).left(64);
     const QRegularExpression valid("^(#[0-9a-fA-F]{6}|@[0-3])$");
     const QJsonObject painted = json.value("paint").toObject();
     for (auto it = painted.constBegin(); it != painted.constEnd(); ++it)
@@ -61,6 +63,6 @@ Scene Scene::fromJson(const QJsonObject &json) {
 bool Scene::operator==(const Scene &o) const {
     return on == o.on && mode == o.mode && pattern == o.pattern && animation == o.animation
            && followTheme == o.followTheme && colors == o.colors && qFuzzyCompare(speed, o.speed)
-           && brightness == o.brightness && vivid == o.vivid && word == o.word && paint == o.paint
+           && brightness == o.brightness && vivid == o.vivid && word == o.word && marquee == o.marquee && paint == o.paint
            && chassis == o.chassis;
 }

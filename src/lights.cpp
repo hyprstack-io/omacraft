@@ -309,6 +309,16 @@ void Lights::setWord(const QString &word) {
     apply(next, (typist || (m_scene.mode == "pattern" && m_scene.pattern == "word")) && !m_undo.isEmpty());
 }
 
+void Lights::setMarquee(const QString &text) {
+    Scene next = m_scene;
+    next.marquee = text.left(64);
+    const bool scrolling = m_scene.mode == "animation" && m_scene.animation == "marquee";
+    next.mode = "animation";
+    next.animation = "marquee";
+    // Typing is one undo step, not one per letter.
+    apply(next, scrolling && !m_undo.isEmpty());
+}
+
 void Lights::setChassis(const QString &chassis) {
     Scene next = m_scene;
     next.chassis = chassis;

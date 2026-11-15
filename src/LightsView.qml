@@ -413,6 +413,32 @@ Item {
                                 onTextEdited: lights.setWord(text)
                             }
                         }
+
+                        // The scrolling text's words, under its colours.
+                        ColumnLayout {
+                            objectName: "marqueeOptions"
+                            visible: lights.mode === "animation" && lights.animation === "marquee"
+                            Layout.fillWidth: true
+                            spacing: 4
+                            SectionLabel { text: "Scrolling text" }
+                            TextField {
+                                objectName: "marqueeField"
+                                Layout.fillWidth: true
+                                text: lights.marquee
+                                placeholderText: "Words to scroll across the keys"
+                                maximumLength: 64
+                                selectByMouse: true
+                                onTextEdited: lights.setMarquee(text)
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                text: "Letters, numbers and - _ + = . , : ! ? ' / # * < > ( ) & @ in square block letters; "
+                                      + "anything else is skipped. Speed sets how fast it scrolls."
+                                color: theme.textDim
+                                font.pixelSize: 11
+                                wrapMode: Text.WordWrap
+                            }
+                        }
                     }
                 }
 

@@ -226,6 +226,95 @@ QColor patternColor(const Scene &scene, const Key &key, const QList<QColor> &slo
     return ramp({slot[0], slot[1], slot[2]}, u * 0.75 + v * 0.25);
 }
 
+// --- the scrolling text's font ---
+
+// Square block letters, five keys tall: '#' lit, '.' dark. Each glyph is as
+// wide as its rows; a key-wide gap goes between glyphs.
+const QHash<QChar, QStringList> &squareFont() {
+    static const QHash<QChar, QStringList> font{
+        {'A', {"#####", "#...#", "#####", "#...#", "#...#"}},
+        {'B', {"####.", "#..#.", "#####", "#...#", "#####"}},
+        {'C', {"#####", "#....", "#....", "#....", "#####"}},
+        {'D', {"####.", "#...#", "#...#", "#...#", "####."}},
+        {'E', {"#####", "#....", "####.", "#....", "#####"}},
+        {'F', {"#####", "#....", "####.", "#....", "#...."}},
+        {'G', {"#####", "#....", "#.###", "#...#", "#####"}},
+        {'H', {"#...#", "#...#", "#####", "#...#", "#...#"}},
+        {'I', {"###", ".#.", ".#.", ".#.", "###"}},
+        {'J', {"..###", "....#", "....#", "#...#", "#####"}},
+        {'K', {"#...#", "#..#.", "####.", "#..#.", "#...#"}},
+        {'L', {"#....", "#....", "#....", "#....", "#####"}},
+        {'M', {"#####", "#.#.#", "#.#.#", "#...#", "#...#"}},
+        {'N', {"#...#", "##..#", "#.#.#", "#..##", "#...#"}},
+        {'O', {"#####", "#...#", "#...#", "#...#", "#####"}},
+        {'P', {"#####", "#...#", "#####", "#....", "#...."}},
+        {'Q', {"#####", "#...#", "#...#", "#..##", "#####"}},
+        {'R', {"#####", "#...#", "#####", "#..#.", "#...#"}},
+        {'S', {"#####", "#....", "#####", "....#", "#####"}},
+        {'T', {"#####", "..#..", "..#..", "..#..", "..#.."}},
+        {'U', {"#...#", "#...#", "#...#", "#...#", "#####"}},
+        {'V', {"#...#", "#...#", "#...#", ".#.#.", "..#.."}},
+        {'W', {"#...#", "#...#", "#.#.#", "#.#.#", "#####"}},
+        {'X', {"#...#", ".#.#.", "..#..", ".#.#.", "#...#"}},
+        {'Y', {"#...#", "#...#", "#####", "..#..", "..#.."}},
+        {'Z', {"#####", "...#.", "..#..", ".#...", "#####"}},
+        {'0', {"#####", "#..##", "#.#.#", "##..#", "#####"}},
+        {'1', {"##.", ".#.", ".#.", ".#.", "###"}},
+        {'2', {"#####", "....#", "#####", "#....", "#####"}},
+        {'3', {"#####", "....#", ".####", "....#", "#####"}},
+        {'4', {"#...#", "#...#", "#####", "....#", "....#"}},
+        {'5', {"#####", "#....", "#####", "....#", "#####"}},
+        {'6', {"#####", "#....", "#####", "#...#", "#####"}},
+        {'7', {"#####", "....#", "...#.", "..#..", "..#.."}},
+        {'8', {"#####", "#...#", "#####", "#...#", "#####"}},
+        {'9', {"#####", "#...#", "#####", "....#", "#####"}},
+        {' ', {"..", "..", "..", "..", ".."}},
+        {'-', {"...", "...", "###", "...", "..."}},
+        {'_', {"....", "....", "....", "....", "####"}},
+        {'+', {"...", ".#.", "###", ".#.", "..."}},
+        {'=', {"...", "###", "...", "###", "..."}},
+        {'.', {".", ".", ".", ".", "#"}},
+        {',', {"..", "..", "..", ".#", "#."}},
+        {':', {".", "#", ".", "#", "."}},
+        {'!', {"#", "#", "#", ".", "#"}},
+        {'?', {"#####", "....#", "..###", ".....", "..#.."}},
+        {'\'', {"#", "#", ".", ".", "."}},
+        {'/', {"....#", "...#.", "..#..", ".#...", "#...."}},
+        {'#', {".#.#.", "#####", ".#.#.", "#####", ".#.#."}},
+        {'*', {"#.#", ".#.", "#.#", "...", "..."}},
+        {'<', {"..#", ".#.", "#..", ".#.", "..#"}},
+        {'>', {"#..", ".#.", "..#", ".#.", "#.."}},
+        {'(', {".#", "#.", "#.", "#.", ".#"}},
+        {')', {"#.", ".#", ".#", ".#", "#."}},
+        {'&', {"####.", "#..#.", ".##..", "#..##", "####."}},
+        {'@', {"#####", "#...#", "#.###", "#....", "#####"}},
+    };
+    return font;
+}
+
+// The text as columns of five keys, left to right, with a gap after each
+// glyph. Bit r of a column is lit when row r of the glyph is. Characters the
+// font lacks are skipped; lower case is drawn as capitals.
+QVector<quint8> marqueeColumns(const QString &text) {
+    QVector<quint8> cols;
+    const auto &font = squareFont();
+    for (const QChar raw : text) {
+        const QChar c = raw.toUpper();
+        if (!font.contains(c))
+            continue;
+        const QStringList &glyph = font.value(c);
+        for (int x = 0; x < glyph.first().size(); ++x) {
+            quint8 bits = 0;
+            for (int r = 0; r < 5; ++r)
+                if (glyph[r][x] == '#')
+                    bits |= 1 << r;
+            cols << bits;
+        }
+        cols << 0;
+    }
+    return cols;
+}
+
 // --- animations ---
 
 // The keys in a snake's path: along the first row, back along the next.
@@ -588,6 +677,42 @@ QColor animationColor(const Scene &scene, const Layout &layout, int index, const
         return out;
     }
 
+    if (id == "marquee") {
+        // Square letters scroll right to left over the top five rows, coming
+        // in off the right edge; the bottom row shows their reflection.
+        const QVector<quint8> cols = marqueeColumns(scene.marquee);
+        if (cols.isEmpty())
+            return bg;
+        const double rate = 5.0;                       // keys a second
+        const double loopLength = cols.size() + Layout::columns + 3.0;
+        const double scroll = std::fmod(t * rate, loopLength);
+        // Where this key sits in the text, in key-wide columns; the text
+        // starts a column past the right edge, so each pass begins dark.
+        const double pos = x - 1.5 - Layout::columns + scroll;
+        const int glyphRow = std::clamp(key.row, 0, 5);
+        const bool reflection = glyphRow == 5;
+        const int bit = reflection ? 4 : glyphRow;
+        auto lit = [&cols](int c, int b) {
+            return c >= 0 && c < cols.size() && b >= 0 && b < 5 && (cols[c] >> b & 1) ? 1.0 : 0.0;
+        };
+        // A key shows the column under it at full strength and crossfades
+        // only near the boundary, so strokes stay crisp but still glide.
+        const int c0 = int(std::floor(pos));
+        const double f = smooth(std::clamp((pos - c0 - 0.35) / 0.3, 0.0, 1.0));
+        const double level = lit(c0, bit) * (1.0 - f) + lit(c0 + 1, bit) * f;
+        // A soft halo round the strokes, from the neighbouring columns.
+        double halo = 0;
+        for (int dc = -1; dc <= 2 && !reflection && halo == 0; ++dc)
+            for (int db = -1; db <= 1; ++db)
+                if (lit(c0 + dc, bit + db) > 0)
+                    halo = 0.18;
+        // The colour runs from the first slot to the second along the text.
+        const double along = std::clamp((pos + 0.5) / std::max(1.0, double(cols.size())), 0.0, 1.0);
+        const QColor ink = mix(slot[0], slot[1], along);
+        const QColor base = mix(bg, slot[2], halo);
+        return mix(base, ink, reflection ? level * 0.3 : level);
+    }
+
     if (id == "siren") {
         // Left flashes twice, then right, with a white strobe between.
         const double phase = std::fmod(t * 1.2, 2.0);
@@ -717,6 +842,8 @@ const QList<Preset> &animations() {
          c("#5aa0ff", "#ffffff", "#000000", "#000006"), {"Streak", "Star", "—", "Space"}},
         {"siren", "Siren", "Red and blue lights flash side to side",
          c("#ff1010", "#1030ff", "#ffffff", "#000000"), {"Left", "Right", "Strobe", "Background"}},
+        {"marquee", "Scrolling text", "Your text in square block letters, scrolling across the keys",
+         c("#00e5ff", "#ff2bd6", "#2a0a4a", "#000000"), {"Text start", "Text end", "Glow", "Background"}},
     };
     return list;
 }
