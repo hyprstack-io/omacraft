@@ -414,18 +414,20 @@ Item {
                             }
                         }
 
-                        // The scrolling text's words, under its colours.
+                        // The scrolling or flashing text's words, under its colours.
                         ColumnLayout {
                             objectName: "marqueeOptions"
-                            visible: lights.mode === "animation" && lights.animation === "marquee"
+                            readonly property bool flashing: lights.animation === "flash"
+                            visible: lights.mode === "animation" && (lights.animation === "marquee" || flashing)
                             Layout.fillWidth: true
                             spacing: 4
-                            SectionLabel { text: "Scrolling text" }
+                            SectionLabel { text: parent.flashing ? "Flashing letters" : "Scrolling text" }
                             TextField {
                                 objectName: "marqueeField"
                                 Layout.fillWidth: true
                                 text: lights.marquee
-                                placeholderText: "Words to scroll across the keys"
+                                placeholderText: parent.flashing ? "A word to flash letter by letter"
+                                                                 : "Words to scroll across the keys"
                                 maximumLength: 64
                                 selectByMouse: true
                                 onTextEdited: lights.setMarquee(text)
@@ -433,7 +435,8 @@ Item {
                             Label {
                                 Layout.fillWidth: true
                                 text: "Letters, numbers and - _ + = . , : ! ? ' / # * < > ( ) & @ in square block letters; "
-                                      + "anything else is skipped. Speed sets how fast it scrolls."
+                                      + "anything else is skipped. Speed sets how fast "
+                                      + (parent.flashing ? "the letters change." : "it scrolls.")
                                 color: theme.textDim
                                 font.pixelSize: 11
                                 wrapMode: Text.WordWrap

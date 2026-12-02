@@ -713,6 +713,68 @@ QColor animationColor(const Scene &scene, const Layout &layout, int index, const
         return mix(base, ink, reflection ? level * 0.3 : level);
     }
 
+    if (id == "flash") {
+        // The text's letters flash up one at a time in the middle of the
+        // board, each in the same place as the one before; the bottom row
+        // fills with the word's progress. A pause follows the last letter.
+        const auto &font = squareFont();
+        QList<const QStringList *> glyphs;
+        for (const QChar raw : scene.marquee)
+            if (const auto it = font.constFind(raw.toUpper()); it != font.constEnd())
+                glyphs << &it.value();
+        if (glyphs.isEmpty())
+            return bg;
+        const double beat = 0.75;                      // a letter's slot
+        const double cycle = (glyphs.size() + 2) * beat;
+        const double at = std::fmod(t, cycle) / beat;
+        const int n = int(std::floor(at));
+        if (n >= glyphs.size())
+            return bg;                                 // the pause
+        const double in = at - n;                      // 0..1 through the slot
+        // Snap on, hold, fade over the slot's last quarter, then a dark gap
+        // so a doubled letter still reads as two.
+        const double level = in < 0.04 ? in / 0.04
+                           : in < 0.62 ? 1.0
+                           : in < 0.86 ? 1.0 - smooth((in - 0.62) / 0.24)
+                                       : 0.0;
+        // The flash: a burst of the third colour as each letter lands.
+        const double burst = std::exp(-in * 14.0);
+        const double along = glyphs.size() > 1 ? double(n) / (glyphs.size() - 1) : 0.0;
+        const QColor ink = mix(slot[0], slot[1], along);
+        const QColor base = mix(bg, slot[2], burst * 0.12);
+
+        if (key.row >= 5) {
+            // Progress along the bottom row.
+            const double done = (n + std::min(1.0, in / 0.62)) / glyphs.size();
+            return x / Layout::width < done ? mix(base, ink, 0.35) : base;
+        }
+        const QStringList &glyph = *glyphs[n];
+        const int w = glyph.first().size();
+        // The rows are staggered and the top row fits sixteen keys in fifteen,
+        // so in each row the letter takes the run of w neighbouring keys whose
+        // middle sits nearest the board's (the left run on a tie). Every
+        // column gets exactly one key and the letter stays square.
+        QList<const Key *> rowKeys;
+        for (const Key &k : layout.keys())
+            if (k.row == key.row && k.lit())
+                rowKeys << &k;
+        std::sort(rowKeys.begin(), rowKeys.end(), [](const Key *a, const Key *b) { return a->cx() < b->cx(); });
+        int start = -1;
+        double bestOff = 1e9;
+        for (int s = 0; s + w <= rowKeys.size(); ++s) {
+            const double mid = (rowKeys[s]->cx() + rowKeys[s + w - 1]->cx()) / 2.0;
+            const double off = std::abs(mid - Layout::width / 2.0);
+            if (off < bestOff - 1e-6) {
+                bestOff = off;
+                start = s;
+            }
+        }
+        const int col = start < 0 ? -1 : int(rowKeys.indexOf(&key)) - start;
+        if (col < 0 || col >= w || glyph[key.row][col] != '#')
+            return base;
+        return mix(base, mix(ink, slot[2], burst * 0.8), level);
+    }
+
     if (id == "siren") {
         // Left flashes twice, then right, with a white strobe between.
         const double phase = std::fmod(t * 1.2, 2.0);
@@ -844,6 +906,8 @@ const QList<Preset> &animations() {
          c("#ff1010", "#1030ff", "#ffffff", "#000000"), {"Left", "Right", "Strobe", "Background"}},
         {"marquee", "Scrolling text", "Your text in square block letters, scrolling across the keys",
          c("#00e5ff", "#ff2bd6", "#2a0a4a", "#000000"), {"Text start", "Text end", "Glow", "Background"}},
+        {"flash", "Flashing letters", "Your text one square letter at a time, flashing in the middle",
+         c("#00e5ff", "#ff2bd6", "#ffffff", "#000000"), {"First letter", "Last letter", "Flash", "Background"}},
     };
     return list;
 }

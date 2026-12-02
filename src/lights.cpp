@@ -312,11 +312,15 @@ void Lights::setWord(const QString &word) {
 void Lights::setMarquee(const QString &text) {
     Scene next = m_scene;
     next.marquee = text.left(64);
-    const bool scrolling = m_scene.mode == "animation" && m_scene.animation == "marquee";
+    // Scrolling text and flashing letters share the text; anywhere else it
+    // means scrolling text.
+    const bool showing = m_scene.mode == "animation"
+                         && (m_scene.animation == "marquee" || m_scene.animation == "flash");
     next.mode = "animation";
-    next.animation = "marquee";
+    if (!showing)
+        next.animation = "marquee";
     // Typing is one undo step, not one per letter.
-    apply(next, scrolling && !m_undo.isEmpty());
+    apply(next, showing && !m_undo.isEmpty());
 }
 
 void Lights::setChassis(const QString &chassis) {
