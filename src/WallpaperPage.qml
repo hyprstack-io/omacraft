@@ -280,7 +280,7 @@ Item {
 
             readonly property var plugin: { plugins.plugins; return plugins.plugin("omacraft.wallpicker"); }
             readonly property bool installed: plugin.installed === true
-            readonly property bool enabled: plugin.enabled === true
+            readonly property bool pluginOn: plugin.enabled === true
 
             ColumnLayout {
             id: pickerColumn
@@ -305,7 +305,7 @@ Item {
                         Layout.fillWidth: true
                         text: wallPicker.error !== "" ? wallPicker.error
                             : !pickerCard.installed ? "Omarchy's background switcher with these wallpapers in it: the theme's backgrounds, Wallhaven, the library and favourites. Install it to give it a key."
-                            : !pickerCard.enabled ? "Installed. Enable it so the shell can open it."
+                            : !pickerCard.pluginOn ? "Installed. Enable it so the shell can open it."
                             : wallPicker.bound ? wallPicker.key + " opens it over the desktop; picking a wallpaper sets it and its colours. OmaCraft stays closed."
                             : "No key yet. " + wallPicker.defaultKey + " is free in Omarchy's defaults."
                         color: wallPicker.error !== "" ? theme.danger : theme.textMuted
@@ -315,7 +315,7 @@ Item {
                 }
 
                 Button {
-                    visible: !pickerCard.installed || !pickerCard.enabled
+                    visible: !pickerCard.installed || !pickerCard.pluginOn
                     text: !pickerCard.installed ? "Install" : "Enable"
                     enabled: !plugins.busy
                     focusPolicy: Qt.NoFocus
@@ -323,7 +323,7 @@ Item {
                 }
                 TextField {
                     id: pickerKey
-                    visible: pickerCard.installed && pickerCard.enabled
+                    visible: pickerCard.installed && pickerCard.pluginOn
                     Layout.preferredWidth: 190
                     placeholderText: wallPicker.defaultKey
                     text: wallPicker.key

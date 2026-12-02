@@ -545,6 +545,7 @@ Rectangle {
         function xFor(w) { return side === "left" ? margin : side === "center" ? (stage.width - w) / 2 : stage.width - w - margin; }
 
         component Toast: Rectangle {
+            id: toast
             property string summary
             property string body
             property string urgency: "normal"
@@ -560,12 +561,14 @@ Rectangle {
             opacity: enter.opacity * (urgency === "low" ? 0.85 : 1)
             scale: enter.scale * (alarmStyle === "pulse" ? 1 + 0.018 * stage.beat : 1) * (hot && stage.notify.hover === "lift" ? 1.02 : 1)
             transform: [
+                // By id: transforms aren't items, so `parent` here is the
+                // toast's parent, not the toast.
                 Translate {
-                    x: (notifyView.side === "right" ? -1 : 1) * parent.enter.x
-                       + (parent.alarmStyle === "shake" ? Math.sin(stage.beat * Math.PI * 6) * 3 * stage.s * 2 : 0)
-                    y: parent.enter.y - (parent.hot && stage.notify.hover === "lift" ? 3 : 0)
+                    x: (notifyView.side === "right" ? -1 : 1) * toast.enter.x
+                       + (toast.alarmStyle === "shake" ? Math.sin(stage.beat * Math.PI * 6) * 3 * stage.s * 2 : 0)
+                    y: toast.enter.y - (toast.hot && stage.notify.hover === "lift" ? 3 : 0)
                 },
-                Rotation { origin.x: notifyView.toastWidth / 2; axis { x: 1; y: 0; z: 0 } angle: parent.enter.flip }
+                Rotation { origin.x: notifyView.toastWidth / 2; axis { x: 1; y: 0; z: 0 } angle: toast.enter.flip }
             ]
             border.color: urgency === "critical" ? stage.pal.urgent : stage.alpha(stage.pal.fg, 0.1)
             border.width: Math.max(1, stage.border_ / 2)

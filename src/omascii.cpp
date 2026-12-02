@@ -56,6 +56,16 @@ QVariantList Omascii::parseFonts(const QByteArray &json) {
     return fonts;
 }
 
+Omascii::~Omascii() {
+    // A render still running when OmaCraft quits is stopped, not left for
+    // ~QProcess to warn about ("Destroyed while process ... is still running").
+    if (m_render && m_render->state() != QProcess::NotRunning) {
+        m_render->disconnect();
+        m_render->kill();
+        m_render->waitForFinished(1000);
+    }
+}
+
 void Omascii::refresh() {
     emit availableChanged();
     const QString program = cli();

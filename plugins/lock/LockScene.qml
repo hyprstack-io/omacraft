@@ -256,13 +256,22 @@ Item {
 
                 readonly property int textAlign: scene.s.align === "left" ? Text.AlignLeft : scene.s.align === "right" ? Text.AlignRight : Text.AlignHCenter
 
+                // Unseen, unwrapped copies that measure how wide the block's
+                // texts want to be.
+                Text { id: clockMeasure; visible: false; textFormat: Text.PlainText; text: clock.text; font: clock.font }
+                Text { id: greetingMeasure; visible: false; textFormat: Text.PlainText; text: greeting.text; font: greeting.font }
+                Text { id: noteMeasure; visible: false; textFormat: Text.PlainText; text: note.text; font: note.font }
+
                 Column {
                     id: block
                     spacing: scene.s.gap * scene.uiScale
                     width: Math.min(scene.width - 16, Math.max(field.width, implicitContent))
-                    readonly property real implicitContent: Math.max(clock.visible ? clock.implicitWidth : 0,
-                                                                     greeting.visible ? greeting.implicitWidth : 0,
-                                                                     note.visible ? Math.min(note.implicitWidth, 640 * scene.uiScale) : 0)
+                    // From unwrapped copies of the texts below: theirs depend on
+                    // this width (they're as wide as the block, and the note
+                    // wraps), which made a binding loop.
+                    readonly property real implicitContent: Math.max(clock.visible ? clockMeasure.implicitWidth : 0,
+                                                                     greeting.visible ? greetingMeasure.implicitWidth : 0,
+                                                                     note.visible ? Math.min(noteMeasure.implicitWidth, 640 * scene.uiScale) : 0)
 
                     function hAnchor(item) {
                         return scene.s.align === "left" ? 0 : scene.s.align === "right" ? width - item.width : (width - item.width) / 2;

@@ -32,10 +32,19 @@ ApplicationWindow {
     property bool confirmEnd: false
     property bool fullscreenWeb: false
 
+    // Ending removes the session, then lets the web view wind down before
+    // the process goes: quitting at once crashed in a Chromium worker thread
+    // (2026-11-26, segfault in ThreadPoolSingl as the container went away).
     function endSession() {
+        if (quitLater.running)
+            return;
         session.act("end");
-        Qt.quit();
+        web.stop();
+        web.url = "about:blank";
+        win.visible = false;
+        quitLater.start();
     }
+    Timer { id: quitLater; interval: 400; onTriggered: Qt.quit() }
 
     Shortcut { sequence: "Ctrl+Shift+M"; onActivated: session.act("hide") }
     Shortcut { sequence: "Ctrl+Shift+T"; onActivated: { win.tiled = !win.tiled; session.act(win.tiled ? "tile" : "float"); } }
@@ -268,7 +277,9 @@ ApplicationWindow {
             close.accepted = false;
             win.confirmEnd = true;
         } else {
-            session.act("end");
+            // The same unhurried exit as End.
+            close.accepted = false;
+            win.endSession();
         }
     }
 }

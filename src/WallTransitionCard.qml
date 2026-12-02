@@ -110,8 +110,12 @@ Card {
             property: "progress"
             from: 0; to: 1
             duration: Math.max(150, card.duration)
-            easing.type: card.playing === "simple" ? Easing.Linear : card.easingType(card.easing)
-            easing.bezierCurve: card.bezierPoints
+            // The whole curve in one binding: separate bindings for its type
+            // and its points write the same value and set each other off.
+            easing: {
+                const type = card.playing === "simple" ? Easing.Linear : card.easingType(card.easing);
+                return type === Easing.BezierSpline ? { type: type, bezierCurve: card.bezierPoints } : { type: type };
+            }
         }
         PauseAnimation { duration: 900 }
         ScriptAction { script: { card.swapped = !card.swapped; card.progress = 0 } }

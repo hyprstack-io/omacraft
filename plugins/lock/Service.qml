@@ -539,15 +539,18 @@ Item {
 
     WlSessionLockSurface {
       id: lockSurface
-      // Right-to-left languages read this window mirrored.
-      Binding { target: lockSurface.contentItem; property: "LayoutMirroring.enabled"; value: Commons.I18n.rightToLeft }
-      Binding { target: lockSurface.contentItem; property: "LayoutMirroring.childrenInherit"; value: true }
 
       color: Commons.Color.background
 
       LockView {
         id: lockView
         anchors.fill: parent
+        // Right-to-left languages read the lock mirrored. Set here rather
+        // than on the surface's contentItem, which can't be bound to (the
+        // shell logged "depends on non-bindable properties" for that), and
+        // the view fills the surface, so it's the same thing.
+        LayoutMirroring.enabled: Commons.I18n.rightToLeft
+        LayoutMirroring.childrenInherit: true
         settings: root.settings
         userName: root.userName
         hostName: root.hostName

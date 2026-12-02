@@ -692,7 +692,9 @@ Item {
 
             // A running session's dot, on any card.
             Rectangle {
-              visible: item.entry && item.entry.session !== null && item.entry.session !== undefined
+              // !! so a card with no entry yet is false, not undefined
+              // (the shell logged "Unable to assign [undefined] to bool").
+              visible: !!(item.entry && item.entry.session)
               anchors.top: parent.top
               anchors.topMargin: item.selected ? 16 : 12
               anchors.right: parent.right

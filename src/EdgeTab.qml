@@ -49,8 +49,9 @@ Window {
         Grid {
             anchors.centerIn: parent
             flow: tabWindow.upright ? Grid.TopToBottom : Grid.LeftToRight
+            // Columns only: setting rows too briefly disagreed with them while
+            // the tab turned ("more visible items than rows*columns").
             columns: tabWindow.upright ? 1 : 3
-            rows: tabWindow.upright ? 3 : 1
             spacing: 8
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter

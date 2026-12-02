@@ -29,7 +29,8 @@ Item {
 
     readonly property var info: plugins.plugins.find(p => p.id === "omacraft.hyprvyzr") || ({})
     readonly property bool installed: info.installed === true
-    readonly property bool enabled: info.enabled === true
+    // Not `enabled`, which every item already has.
+    readonly property bool pluginOn: info.enabled === true
     readonly property bool ready: hyprvyzr.available
     readonly property var cfg: hyprvyzr.config || ({})
     readonly property var nativeCfg: cfg.native || ({})
@@ -69,7 +70,7 @@ Item {
     Shortcut { sequence: "N"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.tab = "native" }
     Shortcut { sequence: "K"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.tab = "launch" }
     Shortcut { sequence: "D"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.tab = "look" }
-    Shortcut { sequence: "C"; context: Qt.ApplicationShortcut; enabled: page.keys && page.enabled; onActivated: hyprvyzr.openCarousel("all") }
+    Shortcut { sequence: "C"; context: Qt.ApplicationShortcut; enabled: page.keys && page.pluginOn; onActivated: hyprvyzr.openCarousel("all") }
     Shortcut { sequence: "R"; context: Qt.ApplicationShortcut; enabled: page.keys && page.ready; onActivated: hyprvyzr.refreshWorkspaces(true) }
     Shortcut {
         sequence: "Ctrl+N"; context: Qt.ApplicationShortcut; enabled: page.active && page.ready
@@ -160,7 +161,7 @@ Item {
                 AccentButton {
                     text: "Open carousel"
                     visible: page.ready
-                    enabled: page.enabled
+                    enabled: page.pluginOn
                     onClicked: hyprvyzr.openCarousel("all")
                 }
                 KeyCap { text: "C"; visible: page.ready }
@@ -252,7 +253,7 @@ Item {
             // Installed but off: the carousel and bar folder need the shell to load it.
             Rectangle {
                 Layout.fillWidth: true
-                visible: page.ready && page.installed && !page.enabled
+                visible: page.ready && page.installed && !page.pluginOn
                 implicitHeight: offRow.implicitHeight + 18
                 radius: 8
                 color: theme.warningFill
@@ -752,7 +753,7 @@ Item {
                             label: "A folder on the bar"
                             hint: "Slides open into your workspaces, running ones first. Minimised sessions wait in it with a badge; right-click for each one's controls."
                             checked: hyprvyzr.onBar
-                            enabled: page.enabled
+                            enabled: page.pluginOn
                             onToggled: on => hyprvyzr.setOnBar(on)
                         }
                         SwitchRow {
@@ -809,12 +810,12 @@ Item {
                                     Layout.preferredWidth: 230
                                     placeholderText: keyRow.modelData.suggested || "none"
                                     text: keyRow.bound
-                                    enabled: page.enabled
+                                    enabled: page.pluginOn
                                     onAccepted: hyprvyzr.bindKey(keyRow.modelData.tab, text.trim() === "" ? keyRow.modelData.suggested : text)
                                 }
                                 Button {
                                     text: keyRow.bound !== "" && keyInput.text === keyRow.bound ? "Bound" : "Set"
-                                    enabled: page.enabled && !(keyRow.bound !== "" && keyInput.text === keyRow.bound)
+                                    enabled: page.pluginOn && !(keyRow.bound !== "" && keyInput.text === keyRow.bound)
                                              && (keyInput.text.trim() !== "" || keyRow.modelData.suggested !== "")
                                     focusPolicy: Qt.NoFocus
                                     onClicked: keyInput.accepted()
@@ -826,7 +827,7 @@ Item {
                                 }
                                 Act {
                                     text: "Try"
-                                    enabled: page.enabled
+                                    enabled: page.pluginOn
                                     onClicked: hyprvyzr.openCarousel(keyRow.modelData.tab)
                                 }
                                 Item { Layout.fillWidth: true }

@@ -882,7 +882,7 @@ Item {
         var item = slot.activeItem
         if (item && "settings" in item) item.settings = settings
         slot.liveSettings = settings
-        if (item) slot.applyIconOverride(item, settings)
+        if (item && typeof slot.applyIconOverride === "function") slot.applyIconOverride(item, settings)
       }
     }
   }
@@ -2358,7 +2358,7 @@ Item {
       opacity: slot.dragSource ? 0.22 : slot.moduleOpacity
       onLoaded: {
         slot.injectProps()
-        Qt.callLater(slot.injectProps)
+        injectLater.restart()
       }
     }
 
@@ -2372,7 +2372,7 @@ Item {
       opacity: slot.dragSource ? 0.22 : slot.moduleOpacity
       onLoaded: {
         slot.injectProps()
-        Qt.callLater(slot.injectProps)
+        injectLater.restart()
       }
     }
 
@@ -2386,7 +2386,7 @@ Item {
       opacity: slot.dragSource ? 0.22 : slot.moduleOpacity
       onLoaded: {
         slot.injectProps()
-        Qt.callLater(slot.injectProps)
+        injectLater.restart()
       }
     }
 
@@ -2512,8 +2512,18 @@ Item {
       }
     }
 
-    onActiveItemChanged: Qt.callLater(injectProps)
+    onActiveItemChanged: injectLater.restart()
     onModuleSettingsChanged: injectProps()
+
+    // A second pass once the widget has settled. A Timer, not Qt.callLater:
+    // it's destroyed with the slot, so it can't run after the bar rebuilds
+    // and the slot is gone (the shell logged "applyIconOverride is not a
+    // function" and "evaluate a function in an invalid context" for that).
+    Timer {
+      id: injectLater
+      interval: 0
+      onTriggered: slot.injectProps()
+    }
 
     function injectProps() {
       var target = activeItem

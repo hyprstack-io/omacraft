@@ -59,6 +59,8 @@ public:
     int previewRows() const { return m_previewRows; }
     QString previewForeground() const { return m_previewForeground; }
     QString previewBackground() const { return m_previewBackground; }
+    ~Omascii() override;
+
     bool rendering() const { return m_render && m_render->state() != QProcess::NotRunning; }
     QVariantList saved() const { return m_saved; }
     QVariantList images() const { return m_images; }
