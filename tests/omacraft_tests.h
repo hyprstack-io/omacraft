@@ -14,6 +14,7 @@ private slots:
     void themeReadsAccent();
     void themeFollowsLightAndDark();
     void savesAtomically();
+    void savesInPlaceForWatchers();
     void expandsHomeAndQuotes();
     void readsBarSections();
     void switchesPluginsWithoutBarIcons();
@@ -44,6 +45,7 @@ private slots:
     void barAddsOmarchyAndBase16Themes();
     void edgeTabFollowsThePointerRoundTheEdge();
     void introReelDrawsTheTitleItsOwnWay();
+    void introReelKeepsOnlyRecentIntros();
     void barThemesSaveImportAndSanitize();
     void omasciiChecksBeforeApplying();
     void omasciiReadsEveryFontList();
@@ -117,6 +119,7 @@ private slots:
     void cursorIconsReadsAndTintsXCursors();
     void cursorIconsFindsTheNearestColourVariant();
     void cursorIconsImportsOnlyWhatIsSafe();
+    void cursorIconsRefusesArchivesThatUnpackTooBig();
     void cursorIconsAppliesFollowsAndUndoes();
     void gnomeLookReadsAPageOfTheStore();
     void procKnowsWhenPolkitCanAsk();

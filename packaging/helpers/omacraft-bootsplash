@@ -1,0 +1,32 @@
+#!/bin/bash
+# OmaCraft's root helper for Boot Splash. Runs through pkexec; the app itself
+# never runs as root.
+#
+#   THEME    make THEME the Plymouth boot screen and rebuild the initramfs
+#
+# THEME must be the name of a theme already installed in
+# /usr/share/plymouth/themes.
+set -euo pipefail
+umask 022
+export PATH=/usr/bin
+export LC_ALL=C.UTF-8
+
+themes=/usr/share/plymouth/themes
+
+die() {
+  echo "$1" >&2
+  exit 1
+}
+
+[[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && ((PKEXEC_UID != 0)) || die "Only runs through pkexec, for a normal user."
+(($# == 1)) || die "usage: omacraft-bootsplash THEME"
+theme=$1
+[[ $theme =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "Not a theme name: $theme"
+[[ -f $themes/$theme/$theme.plymouth ]] || die "No boot theme called $theme in $themes."
+
+plymouth-set-default-theme "$theme"
+if command -v limine-mkinitcpio >/dev/null; then
+  limine-mkinitcpio
+else
+  mkinitcpio -P
+fi

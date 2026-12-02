@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- OmaCraft's root helpers. pkexec picks the action whose exec.path is the
+     helper and, where given, whose exec.argv1 is the helper's first argument,
+     so each password prompt says what that one task does. Any other first
+     argument matches none of these, gets pkexec's generic admin prompt, and
+     the helper refuses it anyway. Every action asks for an administrator's
+     password each time, and only in an active local session. -->
+<policyconfig>
+  <vendor>OmaCraft</vendor>
+  <vendor_url>https://github.com/hyprstack-io/omacraft</vendor_url>
+  <icon_name>omacraft</icon_name>
+
+  <action id="io.github.sk33m.omacraft.iso.build">
+    <description>Build an ISO with OmaBuilds</description>
+    <message>OmaCraft wants to build a bootable ISO with mkarchiso. It runs as root in a private folder under /var/tmp and hands the ISO to you.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-iso</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">build</annotate>
+  </action>
+
+  <action id="io.github.sk33m.omacraft.iso.flash">
+    <description>Write an ISO to a drive with OmaBuilds</description>
+    <message>OmaCraft wants to write an ISO to the USB drive you confirmed. Everything on that drive will be erased.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-iso</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">flash</annotate>
+  </action>
+
+  <action id="io.github.sk33m.omacraft.iso.install-archiso">
+    <description>Install archiso for OmaBuilds</description>
+    <message>OmaCraft wants to install the archiso package with pacman so OmaBuilds can build ISOs.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-iso</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-archiso</annotate>
+  </action>
+
+  <action id="io.github.sk33m.omacraft.screensaver.install-hook">
+    <description>Install the Screensaver hook</description>
+    <message>OmaCraft wants to add its hook as /usr/local/bin/omarchy-screensaver, so the screensaver can play the effects you picked.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-screensaver</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">install-hook</annotate>
+  </action>
+
+  <action id="io.github.sk33m.omacraft.screensaver.remove-hook">
+    <description>Remove the Screensaver hook</description>
+    <message>OmaCraft wants to remove its hook from /usr/local/bin/omarchy-screensaver, so the screensaver is Omarchy's own again.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-screensaver</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">remove-hook</annotate>
+  </action>
+
+  <action id="io.github.sk33m.omacraft.bootsplash">
+    <description>Change the boot screen</description>
+    <message>OmaCraft wants to change the boot screen and rebuild the initramfs.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/omacraft-bootsplash</annotate>
+  </action>
+</policyconfig>

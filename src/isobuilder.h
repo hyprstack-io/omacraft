@@ -238,7 +238,8 @@ private:
     void appendOutput(const QByteArray &bytes);
     void clearLog();
     static QString logPath();
-    void startPrivileged(const QString &state, const QString &scriptResource, const QStringList &arguments);
+    // Runs the root helper (kHelper) through pkexec with these arguments.
+    void startPrivileged(const QString &state, const QStringList &arguments);
     void checkPackagesThenBuild();
     void runBuild();
     void finishBuild(int exitCode);
@@ -247,6 +248,12 @@ private:
     QString runDirectory() const;
     void removeRun();
     static QString pkexecError(int exitCode);
+
+public:
+    // OmaBuilds' one root helper; its polkit action names this exact path.
+    static inline const QString kHelper = "/usr/lib/omacraft/omacraft-iso";
+
+private:
 
     FilePicker *m_picker;
     QString m_configPath;

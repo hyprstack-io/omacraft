@@ -66,6 +66,10 @@ public:
                          const QString &hookPath = "/usr/local/bin/omarchy-screensaver",
                          const QString &omarchyPath = {}, QObject *parent = nullptr);
 
+    // Screensaver's one root helper; its polkit action names this exact path.
+    // It installs its own root-owned copy of hookScript().
+    static inline const QString kHelper = "/usr/lib/omacraft/omacraft-screensaver";
+
     bool available() const { return !m_cli().isEmpty(); }
     bool loaded() const { return m_loaded; }
     QVariantMap design() const { return m_draft.value("design").toMap(); }
@@ -183,8 +187,9 @@ private:
     void writeRunner();
     void finishApply(const QString &text, bool launchAfter);
     void apply(bool launchAfter);
-    void privileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done);
-    void runPrivileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done);
+    // Runs the root helper (kHelper) through pkexec with these arguments.
+    void privileged(const QStringList &arguments, std::function<void(bool)> done);
+    void runPrivileged(const QStringList &arguments, std::function<void(bool)> done);
     QString designJson() const;
     void setError(const QString &message);
     void setNotice(const QString &message);

@@ -116,14 +116,11 @@ void Launcher::set(const QJsonObject &changes) {
         style.insert(it.key(), it.value());
     // In place, not through a rename: the launcher's FileView would lose the
     // file it watches.
-    QDir().mkpath(QFileInfo(stylePath()).absolutePath());
-    QFile file(stylePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        setError("Can't write " + stylePath() + ": " + file.errorString());
+    QString error;
+    if (!Proc::writeInPlace(stylePath(), QJsonDocument(style).toJson(QJsonDocument::Indented), &error)) {
+        setError(error);
         return;
     }
-    file.write(QJsonDocument(style).toJson(QJsonDocument::Indented));
-    file.close();
     m_style = style;
     emit changed();
 }

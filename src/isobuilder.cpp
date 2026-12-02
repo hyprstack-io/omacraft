@@ -32,13 +32,6 @@ QString defaultOutputDir() {
     return QDir(downloads).exists() ? downloads : QDir::homePath();
 }
 
-QString readResource(const QString &path) {
-    QFile file(path);
-    if (!file.open(QIODevice::ReadOnly))
-        return {};
-    return QString::fromUtf8(file.readAll());
-}
-
 }
 
 IsoBuilder::IsoBuilder(FilePicker *picker, const QString &configPath, const QString &configsDir, QObject *parent)
@@ -825,17 +818,20 @@ void IsoBuilder::clearLog() {
         qWarning("hyprbuildz: couldn't save the log to %s", qPrintable(logPath()));
 }
 
-void IsoBuilder::startPrivileged(const QString &state, const QString &scriptResource, const QStringList &arguments) {
+void IsoBuilder::startPrivileged(const QString &state, const QStringList &arguments) {
     m_pendingOutput.clear();
     clearLog();
+    if (!QFileInfo(kHelper).isExecutable()) {
+        removeRun();
+        setStage({}, 0);
+        setState("idle");
+        setError("Building and writing ISOs needs the OmaCraft package's root helper (" + kHelper
+                 + "). Install it with bin/install, then try again.");
+        return;
+    }
     setState(state);
-    QStringList pkexecArguments;
-    if (scriptResource.isEmpty())
-        pkexecArguments = arguments;
-    else
-        pkexecArguments = QStringList{"/bin/sh", "-c", readResource(scriptResource), "hyprbuildz"} + arguments;
     // pkexec needs the shell's polkit agent; it's away while the shell restarts.
-    Proc::whenPolkitAgent(this, [this, state, pkexecArguments](const QString &problem) {
+    Proc::whenPolkitAgent(this, [this, state, arguments](const QString &problem) {
         if (m_state != state)
             return; // cancelled while waiting
         if (!problem.isEmpty()) {
@@ -845,7 +841,7 @@ void IsoBuilder::startPrivileged(const QString &state, const QString &scriptReso
             setError(problem);
             return;
         }
-        m_process.start("pkexec", pkexecArguments);
+        m_process.start("pkexec", QStringList{kHelper} + arguments);
     });
 }
 
@@ -999,9 +995,8 @@ void IsoBuilder::runBuild() {
     m_buildProgress = {};
     m_finalIso = uniqueIsoPath(m_config.outputDir, m_config.isoName, QDate::currentDate().toString("yyyy.MM.dd"));
     setStage("Waiting for your password", 0);
-    startPrivileged("building", ":/build.sh",
-                    {m_run + "/profile", m_run + "/cancel", m_finalIso,
-                     QString::number(getuid()), QString::number(getgid())});
+    // The helper takes the user's uid and gid from pkexec, not from here.
+    startPrivileged("building", {"build", m_run + "/profile", m_run + "/cancel", QFileInfo(m_finalIso).absoluteFilePath()});
 }
 
 void IsoBuilder::finishBuild(int exitCode) {
@@ -1075,7 +1070,7 @@ void IsoBuilder::installArchiso() {
         return;
     dismissMessages();
     setStage("Installing archiso", 0);
-    startPrivileged("installing", {}, {"pacman", "-S", "--needed", "--noconfirm", "archiso"});
+    startPrivileged("installing", {"install-archiso"});
 }
 
 void IsoBuilder::finishInstall(int exitCode) {
@@ -1157,8 +1152,7 @@ void IsoBuilder::flash(const QString &devicePath, const QString &confirmation) {
     m_run = runDirectory();
     QDir().mkpath(m_run);
     setStage("Waiting for your password", 0);
-    startPrivileged("flashing", ":/flash.sh",
-                    {m_flashIso, drive->path, QString::number(drive->size), m_run + "/cancel"});
+    startPrivileged("flashing", {"flash", QFileInfo(m_flashIso).absoluteFilePath(), drive->path, QString::number(drive->size), m_run + "/cancel"});
 }
 
 void IsoBuilder::finishFlash(int exitCode) {

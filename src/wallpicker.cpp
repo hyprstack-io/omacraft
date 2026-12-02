@@ -29,8 +29,8 @@ QString modifierName(const QString &part) {
 } // namespace
 
 WallPicker::WallPicker(const QString &home, bool runCommands, std::function<QString()> pluginDir, QObject *parent)
-    : QObject(parent), m_home(home.isEmpty() ? QDir::homePath() : home), m_runCommands(runCommands),
-      m_pluginDir(std::move(pluginDir)) {
+    : QObject(parent), m_pluginDir(std::move(pluginDir)), m_home(home.isEmpty() ? QDir::homePath() : home),
+      m_runCommands(runCommands) {
     reload();
 }
 
@@ -81,24 +81,27 @@ void WallPicker::setShowTitle(bool on) {
     saveSettings();
 }
 
-void WallPicker::saveSettings() {
-    // In place, not through a rename: the picker's FileView would lose the
+bool WallPicker::saveCardSettings(const QString &path, const QString &cardEffect, double cardSpeed, bool showTitle,
+                                  QString *error) {
+    // In place, not through a rename: the plugin's FileView would lose the
     // file it watches. Keys this doesn't know are kept.
     QJsonObject settings;
-    QFile file(settingsPath());
-    if (file.open(QIODevice::ReadOnly)) {
+    QFile file(path);
+    if (file.open(QIODevice::ReadOnly))
         settings = QJsonDocument::fromJson(file.readAll()).object();
-        file.close();
-    }
-    settings.insert("cardEffect", m_cardEffect);
-    settings.insert("cardSpeed", m_cardSpeed);
-    settings.insert("showTitle", m_showTitle);
-    QDir().mkpath(QFileInfo(settingsPath()).absolutePath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        setError("Can't write " + settingsPath() + ": " + file.errorString());
+    file.close();
+    settings.insert("cardEffect", cardEffect);
+    settings.insert("cardSpeed", cardSpeed);
+    settings.insert("showTitle", showTitle);
+    return Proc::writeInPlace(path, QJsonDocument(settings).toJson(QJsonDocument::Indented), error);
+}
+
+void WallPicker::saveSettings() {
+    QString error;
+    if (!saveCardSettings(settingsPath(), m_cardEffect, m_cardSpeed, m_showTitle, &error)) {
+        setError(error);
         return;
     }
-    file.write(QJsonDocument(settings).toJson(QJsonDocument::Indented));
     m_error.clear();
     emit changed();
 }

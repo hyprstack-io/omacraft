@@ -3,6 +3,7 @@
 #include <QFileInfo>
 
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -196,6 +197,10 @@ bool IntroReel::readCached(const QString &effect) {
         frames << frame.toString();
     if (frames.isEmpty())
         return false;
+    // Played now, so it's kept over ones that haven't been in a while.
+    file.close();
+    if (file.open(QIODevice::ReadWrite))
+        file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
     m_frames = frames;
     m_fps = qMax(1, object.value("fps").toInt(50));
     m_hold = qMax(0, object.value("hold").toInt(60));
@@ -214,7 +219,8 @@ void IntroReel::render(const QString &effect) {
         m_rendering.remove(path);
         if (result.ok() && !QJsonDocument::fromJson(result.out).object().value("frames").toArray().isEmpty()) {
             QDir().mkpath(m_cacheDir);
-            Proc::writeAtomically(path, result.out);
+            if (Proc::writeAtomically(path, result.out))
+                pruneCache(m_cacheDir, kCacheKeep, m_rendering + QSet<QString>{cachePath(this->effect())});
         }
         if (effect == this->effect()) {
             if (path != cachePath(effect)) {
@@ -232,6 +238,22 @@ void IntroReel::render(const QString &effect) {
         }
         prefetch();
     }, 120000);
+}
+
+int IntroReel::pruneCache(const QString &dir, int keep, const QSet<QString> &spare) {
+    // Newest first: whatever falls past `keep` hasn't played in the longest.
+    const QFileInfoList files = QDir(dir).entryInfoList({"*.json"}, QDir::Files, QDir::Time);
+    QSet<QString> spared;
+    for (const QString &path : spare)
+        spared.insert(QFileInfo(path).absoluteFilePath());
+    int removed = 0;
+    for (qsizetype i = qMax(0, keep); i < files.size(); ++i) {
+        if (spared.contains(files[i].absoluteFilePath()))
+            continue;
+        if (QFile::remove(files[i].absoluteFilePath()))
+            ++removed;
+    }
+    return removed;
 }
 
 void IntroReel::prefetch() {

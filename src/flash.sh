@@ -1,4 +1,5 @@
-# Runs as root through pkexec: writes an ISO to a whole drive.
+# Runs as root through pkexec: writes an ISO to a whole drive. Installed
+# root-owned as /usr/lib/omacraft/iso-flash.sh and run only by omacraft-iso.
 #
 #   $1  the ISO   $2  the drive, e.g. /dev/sdb
 #   $3  the drive's size in bytes when the user confirmed it

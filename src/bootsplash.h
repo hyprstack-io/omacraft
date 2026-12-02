@@ -33,8 +33,11 @@ public:
 
     // The Theme= line of a plymouthd.conf, or empty.
     static QString themeIn(const QByteArray &conf);
-    // The shell command that makes name the boot theme and rebuilds the
-    // initramfs the way Omarchy's own plymouth commands do.
+    // Boot Splash's one root helper; its polkit action names this exact path.
+    // It makes a theme the boot screen and rebuilds the initramfs the way
+    // Omarchy's own plymouth commands do.
+    static inline const QString kHelper = "/usr/lib/omacraft/omacraft-bootsplash";
+    // The command the terminal runs: the helper through pkexec, then a note.
     static QString switchCommand(const QString &name);
 
     // The theme turning HyprStack off goes back to: the one it replaced, else

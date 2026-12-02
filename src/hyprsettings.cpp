@@ -307,8 +307,8 @@ bool HyprSettings::writeOmaset(const QVariantMap &values) {
     const QByteArray json = QJsonDocument(QJsonObject::fromVariantMap(values)).toJson(QJsonDocument::Indented);
     // The Lua goes first, as omaset writes it: hyprland.lua must never
     // require a module that isn't there.
-    if (!Proc::writeAtomically(omasetJsonPath(), json, &message)
-        || !Proc::writeAtomically(omasetLuaPath(), omasetLua(values).toUtf8(), &message)) {
+    if (!Proc::writeAtomically(omasetLuaPath(), omasetLua(values).toUtf8(), &message)
+        || !Proc::writeAtomically(omasetJsonPath(), json, &message)) {
         setError("Couldn't write " + omasetLuaPath() + ": " + message);
         return false;
     }

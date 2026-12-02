@@ -178,6 +178,12 @@ public:
     static QStringList themeRoots(const QString &dir);
     // Drops links that lead outside root; false if the tree is too big to take.
     static bool sanitize(const QString &root, QString *why);
+    // Limits on what an archive may unpack to, checked from its listing
+    // before anything is written, so a small archive can't fill the disk.
+    static constexpr qint64 kMaxUnpackedBytes = 2LL * 1024 * 1024 * 1024;
+    static constexpr int kMaxUnpackedEntries = 250000;
+    // Reads `bsdtar -tv` output; false (and why) if it's over either limit.
+    static bool unpackedSizeOk(const QByteArray &listing, QString *why);
     QString cursorLua() const;
     QJsonObject config() const { return m_config; }
 

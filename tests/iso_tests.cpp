@@ -5,6 +5,8 @@
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtTest>
+#include <QXmlStreamReader>
+#include <unistd.h>
 
 #include "isobuilder.h"
 #include "buildconfig.h"
@@ -229,6 +231,101 @@ private slots:
             sh.start("sh", {"-n", script});
             sh.waitForFinished();
             QVERIFY2(sh.exitCode() == 0, qPrintable(script + ": " + sh.readAllStandardError()));
+        }
+    }
+
+    void rootHelpersParse()
+    {
+        for (const QString &name : {"omacraft-iso", "omacraft-screensaver", "omacraft-bootsplash"}) {
+            const QString helper = QFINDTESTDATA("../packaging/helpers/" + name);
+            QVERIFY2(!helper.isEmpty(), qPrintable(name));
+            QVERIFY(QFileInfo(helper).isExecutable());
+            QProcess bash;
+            bash.start("bash", {"-n", helper});
+            bash.waitForFinished();
+            QVERIFY2(bash.exitCode() == 0, qPrintable(helper + ": " + bash.readAllStandardError()));
+        }
+    }
+
+    // Every task the app asks a helper for has its own polkit action, so its
+    // password prompt says what it does, and every action names a helper
+    // this tree ships.
+    void everyHelperTaskHasItsOwnPrompt()
+    {
+        QFile file(QFINDTESTDATA("../packaging/helpers/io.github.sk33m.omacraft.helpers.policy"));
+        QVERIFY(file.open(QIODevice::ReadOnly));
+        QXmlStreamReader xml(&file);
+        QSet<QString> tasks;
+        QString path, argv1;
+        while (!xml.atEnd()) {
+            xml.readNext();
+            if (xml.isStartElement() && xml.name() == u"action") {
+                path.clear();
+                argv1.clear();
+                QCOMPARE(xml.attributes().value("id").left(24).toString(), QString("io.github.sk33m.omacraft"));
+            } else if (xml.isStartElement() && xml.name() == u"annotate") {
+                // Copied out: the attribute view goes stale once the text is read.
+                const QString key = xml.attributes().value("key").toString();
+                const QString value = xml.readElementText();
+                if (key == "org.freedesktop.policykit.exec.path")
+                    path = value;
+                else if (key == "org.freedesktop.policykit.exec.argv1")
+                    argv1 = value;
+            } else if (xml.isStartElement() && xml.name() == u"allow_active") {
+                QCOMPARE(xml.readElementText(), QString("auth_admin"));
+            } else if (xml.isEndElement() && xml.name() == u"action") {
+                QVERIFY2(path.startsWith("/usr/lib/omacraft/"), qPrintable(path));
+                QVERIFY2(!QFINDTESTDATA("../packaging/helpers/" + QFileInfo(path).fileName()).isEmpty(), qPrintable(path));
+                const QString task = QFileInfo(path).fileName() + " " + argv1;
+                QVERIFY2(!tasks.contains(task), qPrintable("two actions for " + task));
+                tasks.insert(task);
+            }
+        }
+        QVERIFY2(!xml.hasError(), qPrintable(xml.errorString()));
+        for (const QString &task : {"omacraft-iso build", "omacraft-iso flash", "omacraft-iso install-archiso",
+                                    "omacraft-screensaver install-hook", "omacraft-screensaver remove-hook",
+                                    "omacraft-bootsplash "})
+            QVERIFY2(tasks.contains(task), qPrintable("no prompt for " + task));
+    }
+
+    // Run unprivileged: every one of these must stop at the checks, before
+    // anything that would need root.
+    void rootHelpersRefuseBadArguments()
+    {
+        struct Case {
+            const char *helper;
+            QStringList arguments;
+            bool viaPkexec;
+            const char *says;
+        };
+        const QList<Case> cases{
+            {"omacraft-iso", {"build", "/p", "/c", "/f"}, false, "Only runs through pkexec"},
+            {"omacraft-iso", {"rm", "-rf", "/"}, true, "usage"},
+            {"omacraft-iso", {"build", "relative", "/c", "/f"}, true, "Not an absolute path"},
+            {"omacraft-iso", {"build", "/p/../../etc", "/c", "/f"}, true, "Not an absolute path"},
+            {"omacraft-iso", {"build", "/p", "/c"}, true, "usage: build"},
+            {"omacraft-iso", {"flash", "/x.iso", "/dev/../sda", "1", "/c"}, true, "Not a drive"},
+            {"omacraft-iso", {"flash", "/x.iso", "/dev/sdz", "1e9", "/c"}, true, "Not a size"},
+            {"omacraft-iso", {"install-archiso", "linux"}, true, "usage: install-archiso"},
+            {"omacraft-screensaver", {"install-hook", "/tmp/evil"}, true, "usage"},
+            {"omacraft-screensaver", {"chmod"}, true, "usage"},
+            {"omacraft-bootsplash", {"../../etc"}, true, "Not a theme name"},
+            {"omacraft-bootsplash", {"-h"}, true, "Not a theme name"},
+            {"omacraft-bootsplash", {"no-such-theme-omacraft"}, true, "No boot theme"},
+        };
+        for (const Case &c : cases) {
+            QProcess helper;
+            QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
+            env.remove("PKEXEC_UID");
+            if (c.viaPkexec)
+                env.insert("PKEXEC_UID", QString::number(getuid()));
+            helper.setProcessEnvironment(env);
+            helper.start(QFINDTESTDATA(QString("../packaging/helpers/") + c.helper), c.arguments);
+            QVERIFY(helper.waitForFinished());
+            const QString said = QString::fromUtf8(helper.readAllStandardError());
+            const QString name = QString(c.helper) + " " + c.arguments.join(' ');
+            QVERIFY2(helper.exitCode() != 0, qPrintable(name));
+            QVERIFY2(said.contains(QString::fromLatin1(c.says)), qPrintable(name + ": " + said));
         }
     }
 

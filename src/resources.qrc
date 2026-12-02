@@ -92,8 +92,6 @@
         <file alias="LightsView.qml">LightsView.qml</file>
         <file alias="KeyboardView.qml">KeyboardView.qml</file>
         <file alias="PresetTile.qml">PresetTile.qml</file>
-        <file alias="build.sh">build.sh</file>
-        <file alias="flash.sh">flash.sh</file>
         <file alias="omasavr-screensaver.sh">omasavr-screensaver.sh</file>
         <file alias="omasavr-native.py">omasavr-native.py</file>
         <file alias="omasavr-hook.sh">omasavr-hook.sh</file>

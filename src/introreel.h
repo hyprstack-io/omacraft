@@ -14,6 +14,8 @@ class Omascii;
 // seconds, so each one is kept in ~/.cache/omacraft/intro (keyed by the
 // effect, the art's settings and the palette, so a new theme renders
 // afresh) and the next one is rendered ahead while the current one plays.
+// Every setting makes a new file, so the folder is trimmed after each render
+// to the intros used most recently (see kCacheKeep).
 class IntroReel : public QObject {
     Q_OBJECT
     Q_PROPERTY(bool available READ available NOTIFY effectsChanged)
@@ -61,6 +63,11 @@ public:
     static QString titleFont();
     // Where one intro is kept: its effect and a hash of everything it's drawn from.
     QString cachePath(const QString &effect) const;
+    // How many intros the cache keeps: about two per effect, ~250 MB.
+    static constexpr int kCacheKeep = 100;
+    // Deletes all but the `keep` most recently used intros in dir, skipping
+    // any path in `spare`. Returns how many it removed.
+    static int pruneCache(const QString &dir, int keep, const QSet<QString> &spare = {});
 
     Q_INVOKABLE void next();
     Q_INVOKABLE void previous();

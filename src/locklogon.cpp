@@ -179,11 +179,7 @@ void LockLogon::store(const QString &target, const QVariantMap &look) {
     if (target == "lock") {
         // In place, with the folder made first: the plugin's file watcher stays
         // on it, and a half-read file only keeps the last good settings.
-        QDir().mkpath(QFileInfo(lockPath()).absolutePath());
-        QFile file(lockPath());
-        const QByteArray bytes = QJsonDocument(QJsonObject::fromVariantMap(look)).toJson();
-        if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) || file.write(bytes) != bytes.size())
-            problem = "Couldn't save " + lockPath() + ": " + file.errorString();
+        Proc::writeInPlace(lockPath(), QJsonDocument(QJsonObject::fromVariantMap(look)).toJson(), &problem);
     } else {
         Proc::writeAtomically(loginPath(), QJsonDocument(QJsonObject::fromVariantMap(look)).toJson(), &problem);
     }

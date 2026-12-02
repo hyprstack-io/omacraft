@@ -40,10 +40,8 @@ QString BootSplash::themeIn(const QByteArray &conf) {
 }
 
 QString BootSplash::switchCommand(const QString &name) {
-    return QString("sudo plymouth-set-default-theme %1 && "
-                   "if command -v limine-mkinitcpio >/dev/null; then sudo limine-mkinitcpio; else sudo mkinitcpio -P; fi && "
-                   "echo && echo %2")
-        .arg(Proc::shellQuote(name), Proc::shellQuote(name + " is now the boot screen."));
+    return QString("pkexec %1 %2 && echo && echo %3")
+        .arg(Proc::shellQuote(kHelper), Proc::shellQuote(name), Proc::shellQuote(name + " is now the boot screen."));
 }
 
 QString BootSplash::previousTheme() const {
@@ -93,6 +91,12 @@ void BootSplash::setOn(bool on) {
             Proc::writeAtomically(m_previousPath, (m_theme + "\n").toUtf8());
     } else {
         target = previousTheme();
+    }
+    if (!QFileInfo(kHelper).isExecutable()) {
+        m_error = "Changing the boot screen needs the OmaCraft package's root helper (" + kHelper
+                  + "). Install it with bin/install, then try again.";
+        emit changed();
+        return;
     }
     if (!Proc::inTerminal(switchCommand(target))) {
         m_error = "Couldn't open a terminal to change the boot screen.";

@@ -1,0 +1,50 @@
+#!/bin/bash
+# OmaCraft's root helper for the Screensaver page. Runs through pkexec; the
+# app itself never runs as root.
+#
+#   install-hook    install the hook as /usr/local/bin/omarchy-screensaver
+#   remove-hook     remove it again
+#
+# The hook is the root-owned copy beside this helper, never a file the user
+# hands over, and only that one path is touched: anything already there that
+# isn't Screensaver's is left alone.
+set -euo pipefail
+umask 022
+export PATH=/usr/bin
+export LC_ALL=C.UTF-8
+
+hook=/usr/lib/omacraft/omasavr-hook
+target=/usr/local/bin/omarchy-screensaver
+marker=omacraft-omasavr-hook
+
+die() {
+  echo "$1" >&2
+  exit 1
+}
+
+[[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && ((PKEXEC_UID != 0)) || die "Only runs through pkexec, for a normal user."
+(($# == 1)) || die "usage: install-hook | remove-hook"
+
+ours() { [[ -f $target && ! -L $target ]] && grep -q "$marker" "$target"; }
+
+case $1 in
+  install-hook)
+    if [[ -e $target || -L $target ]] && ! ours; then
+      die "$target isn't Screensaver's."
+    fi
+    install -d -m755 "${target%/*}"
+    temporary=$(mktemp "$target.XXXXXX")
+    trap 'rm -f "${temporary:?}"' EXIT
+    cat -- "$hook" >"$temporary"
+    chmod 755 "$temporary"
+    mv -f -- "$temporary" "$target"
+    trap - EXIT
+    ;;
+  remove-hook)
+    ours || die "$target isn't Screensaver's."
+    rm -f -- "$target"
+    ;;
+  *)
+    die "usage: install-hook | remove-hook"
+    ;;
+esac

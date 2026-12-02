@@ -810,7 +810,7 @@ QVariantList CursorsIcons::cursorSamples(const QString &id, int size) {
                 if (!QFileInfo(cache).isDir() && m_runCommands) {
                     QDir().mkpath(cache);
                     QProcess unpack;
-                    unpack.start("bsdtar", {"-x", "-f", hlc, "-C", cache});
+                    unpack.start("bsdtar", {"-x", "-f", hlc, "-C", cache, "--no-same-owner"});
                     unpack.waitForFinished(4000);
                 }
                 QString picture;
@@ -1338,20 +1338,58 @@ void CursorsIcons::importFrom(const QString &pathOrUrl) {
     setBusy(true);
     setNotice("Unpacking " + label + "…");
     // bsdtar refuses absolute paths and ".." on its own; links out of the
-    // folder are dropped afterwards. The archive's own name is the theme's
+    // folder are dropped afterwards. The archivePath's own name is the theme's
     // when it has no folder inside.
     const QString into = staging + "/" + archiveStem(label);
     QDir().mkpath(into);
-    Proc::run(this, "bsdtar", {"-x", "-f", info.absoluteFilePath(), "-C", into, "--no-same-owner"},
-              [this, staging, label, fail](const Proc::Result &result) {
-        setBusy(false);
-        if (!result.ok()) {
+    const QString archivePath = info.absoluteFilePath();
+    // What it would unpack to is checked first, from its listing.
+    Proc::run(this, "bsdtar", {"-t", "-v", "-f", archivePath}, [this, staging, label, fail, archivePath, into](const Proc::Result &listing) {
+        QString why;
+        if (!listing.ok() || !unpackedSizeOk(listing.out, &why)) {
+            setBusy(false);
             QDir(staging).removeRecursively();
-            fail("Can't unpack " + label + ": " + result.message());
+            fail("Can't unpack " + label + ": " + (listing.ok() ? why : listing.message()));
             return;
         }
-        finishImport(staging, label);
-    }, 180000);
+        Proc::run(this, "bsdtar", {"-x", "-f", archivePath, "-C", into, "--no-same-owner"},
+                  [this, staging, label, fail](const Proc::Result &result) {
+            setBusy(false);
+            if (!result.ok()) {
+                QDir(staging).removeRecursively();
+                fail("Can't unpack " + label + ": " + result.message());
+                return;
+            }
+            finishImport(staging, label);
+        }, 180000);
+    }, 60000);
+}
+
+bool CursorsIcons::unpackedSizeOk(const QByteArray &listing, QString *why) {
+    // Each line is ls -l style: mode, links, owner, group, size, date, name.
+    static const QRegularExpression line(R"(^\S+\s+\d+\s+\S+\s+\S+\s+(\d+)\s)");
+    qint64 bytes = 0;
+    int entries = 0;
+    for (const QByteArray &raw : listing.split('\n')) {
+        if (raw.trimmed().isEmpty())
+            continue;
+        ++entries;
+        const auto match = line.match(QString::fromUtf8(raw));
+        if (match.hasMatch())
+            bytes += match.captured(1).toLongLong();
+    }
+    if (entries > kMaxUnpackedEntries) {
+        if (why)
+            *why = QString("it holds %1 files, over OmaCraft's limit of %2").arg(entries).arg(kMaxUnpackedEntries);
+        return false;
+    }
+    if (bytes > kMaxUnpackedBytes) {
+        if (why)
+            *why = QString("it unpacks to %1 MB, over OmaCraft's limit of %2 MB")
+                       .arg(bytes >> 20).arg(kMaxUnpackedBytes >> 20);
+        return false;
+    }
+    return true;
 }
 
 void CursorsIcons::finishImport(const QString &staging, const QString &label) {

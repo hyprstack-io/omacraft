@@ -43,6 +43,10 @@ public:
 
     // How the card in front of the carousel is drawn: {id, name, description}.
     static QVariantList cardEffects();
+    // Saves the card effect, speed and title switch into the settings file at
+    // path, keeping its other keys. Shared with Hyprvyzr's carousel.
+    static bool saveCardSettings(const QString &path, const QString &cardEffect, double cardSpeed, bool showTitle,
+                                 QString *error = nullptr);
     QString cardEffect() const { return m_cardEffect; }
     double cardSpeed() const { return m_cardSpeed; }
     // The animated SELECT WALLPAPER over the tabs.

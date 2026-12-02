@@ -1,0 +1,57 @@
+#!/bin/bash
+# OmaCraft's root helper for OmaBuilds. Runs through pkexec; the app itself
+# never runs as root. Everything it's given is treated as hostile:
+#
+#   build PROFILE CANCEL FINAL      build an ISO with mkarchiso (iso-build.sh)
+#   flash ISO DRIVE SIZE CANCEL     write an ISO to a whole drive (iso-flash.sh)
+#   install-archiso                 pacman -S --needed archiso
+#
+# The scripts it runs are root-owned files beside it, so nothing the user can
+# write is ever run as root. The user's uid and gid come from pkexec, not from
+# the arguments.
+set -euo pipefail
+umask 022
+export PATH=/usr/bin
+export LC_ALL=C.UTF-8
+
+lib=/usr/lib/omacraft
+
+die() {
+  echo "hyprbuildz: $1" >&2
+  exit 1
+}
+
+[[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] && ((PKEXEC_UID != 0)) || die "Only runs through pkexec, for a normal user."
+uid=$PKEXEC_UID
+gid=$(id -g "$uid") || die "No such user: $uid."
+
+absolute() { # each argument must be an absolute path without .. in it
+  local path
+  for path in "$@"; do
+    [[ $path == /* && $path != *$'\n'* && /$path/ != */../* ]] || die "Not an absolute path: $path"
+  done
+}
+
+command=${1:-}
+shift || true
+case $command in
+  build)
+    (($# == 3)) || die "usage: build PROFILE CANCEL FINAL"
+    absolute "$@"
+    exec /bin/sh "$lib/iso-build.sh" "$1" "$2" "$3" "$uid" "$gid"
+    ;;
+  flash)
+    (($# == 4)) || die "usage: flash ISO DRIVE SIZE CANCEL"
+    absolute "$1" "$4"
+    [[ $2 =~ ^/dev/[A-Za-z0-9._-]+$ ]] || die "Not a drive: $2"
+    [[ $3 =~ ^[0-9]+$ ]] || die "Not a size: $3"
+    exec /bin/sh "$lib/iso-flash.sh" "$@"
+    ;;
+  install-archiso)
+    (($# == 0)) || die "usage: install-archiso"
+    exec pacman -S --needed --noconfirm archiso
+    ;;
+  *)
+    die "usage: build | flash | install-archiso"
+    ;;
+esac

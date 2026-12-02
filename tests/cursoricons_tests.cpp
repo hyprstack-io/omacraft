@@ -174,6 +174,27 @@ void OmacraftTests::cursorIconsImportsOnlyWhatIsSafe() {
     QVERIFY(icons.error().contains("isn't an archive"));
 }
 
+void OmacraftTests::cursorIconsRefusesArchivesThatUnpackTooBig() {
+    // bsdtar -tv lines, for a tar and a zip (numeric owners).
+    const QByteArray small = "drwxr-x---  0 skll   skll        0 Nov 26 23:44 a/\n"
+                             "lrwxrwxrwx  0 skll   skll        0 Nov 26 23:44 a/l -> f\n"
+                             "-rw-r-----  0 1000   1000     4096 Nov 26 23:44 a/f\n";
+    QString why;
+    QVERIFY(CursorsIcons::unpackedSizeOk(small, &why));
+    QVERIFY(CursorsIcons::unpackedSizeOk({}, &why));
+    // A bomb: two entries that add up past the limit.
+    const QByteArray big = QString("-rw-r--r--  0 u g %1 Jan  1 00:00 x\n-rw-r--r--  0 u g %1 Jan  1 00:00 y\n")
+                               .arg(CursorsIcons::kMaxUnpackedBytes / 2 + 1).toUtf8();
+    QVERIFY(!CursorsIcons::unpackedSizeOk(big, &why));
+    QVERIFY(why.contains("MB"));
+    // Too many files, however small.
+    QByteArray many;
+    for (int i = 0; i <= CursorsIcons::kMaxUnpackedEntries; ++i)
+        many += "-rw-r--r--  0 u g 1 Jan  1 00:00 f\n";
+    QVERIFY(!CursorsIcons::unpackedSizeOk(many, &why));
+    QVERIFY(why.contains("files"));
+}
+
 void OmacraftTests::cursorIconsAppliesFollowsAndUndoes() {
     QTemporaryDir home, system;
     put(home.filePath(".local/state/omarchy/current/theme/colors.toml"), "accent = \"#e01b24\"\nforeground = \"#dddddd\"\nblue = \"#3584e4\"\n");

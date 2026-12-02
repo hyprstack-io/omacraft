@@ -63,6 +63,21 @@ void run(QObject *context, const QString &program, const QStringList &arguments,
         });
     }
 
+    // The process goes with its context. Stop it first, and without a
+    // callback into a half-destroyed object, rather than let ~QProcess warn
+    // that it was destroyed while still running.
+    if (context) {
+        QPointer<QProcess> owned(process);
+        QObject::connect(context, &QObject::destroyed, process, [owned, finished] {
+            if (!owned || *finished)
+                return;
+            *finished = true;
+            owned->disconnect();
+            owned->kill();
+            owned->waitForFinished(1000);
+        });
+    }
+
     process->start(program, arguments);
 }
 
@@ -92,6 +107,18 @@ bool writeAtomically(const QString &path, const QByteArray &bytes, QString *erro
     QDir().mkpath(QFileInfo(path).absolutePath());
     QSaveFile file(path);
     if (!file.open(QIODevice::WriteOnly) || file.write(bytes) != bytes.size() || !file.commit()) {
+        if (error)
+            *error = QString("Couldn't save %1: %2").arg(path, file.errorString());
+        return false;
+    }
+    return true;
+}
+
+bool writeInPlace(const QString &path, const QByteArray &bytes, QString *error) {
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QFile file(path);
+    if (!file.open(QIODevice::ReadWrite) || !file.seek(0) || file.write(bytes) != bytes.size()
+        || !file.resize(bytes.size()) || !file.flush()) {
         if (error)
             *error = QString("Couldn't save %1: %2").arg(path, file.errorString());
         return false;

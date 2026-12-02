@@ -40,6 +40,17 @@ install -Dm755 packaging/login/omacraft-login "$dest/usr/lib/omacraft/omacraft-l
 install -Dm644 packaging/login/io.github.sk33m.omacraft.login.policy \
   "$dest/usr/share/polkit-1/actions/io.github.sk33m.omacraft.login.policy"
 
+# The other root helpers, each with its own polkit action, and the root-owned
+# scripts they run. The app runs nothing else as root.
+for helper in omacraft-iso omacraft-screensaver omacraft-bootsplash; do
+  install -Dm755 "packaging/helpers/$helper" "$dest/usr/lib/omacraft/$helper"
+done
+install -Dm644 src/build.sh "$dest/usr/lib/omacraft/iso-build.sh"
+install -Dm644 src/flash.sh "$dest/usr/lib/omacraft/iso-flash.sh"
+install -Dm755 src/omasavr-hook.sh "$dest/usr/lib/omacraft/omasavr-hook"
+install -Dm644 packaging/helpers/io.github.sk33m.omacraft.helpers.policy \
+  "$dest/usr/share/polkit-1/actions/io.github.sk33m.omacraft.helpers.policy"
+
 # The HyprStack boot animation, which Boot Splash can make the boot screen.
 splash="$dest/usr/share/plymouth/themes/hyprstack-boot"
 install -dm755 "$splash/frames"

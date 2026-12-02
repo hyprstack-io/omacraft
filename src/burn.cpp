@@ -132,14 +132,11 @@ void Burn::set(const QJsonObject &changes) {
         settings.insert(it.key(), it.value());
     // In place, not through a rename: the shell's FileView would lose the
     // file it watches.
-    QDir().mkpath(QFileInfo(settingsPath()).absolutePath());
-    QFile file(settingsPath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        setError("Can't write " + settingsPath() + ": " + file.errorString());
+    QString error;
+    if (!Proc::writeInPlace(settingsPath(), QJsonDocument(settings).toJson(QJsonDocument::Indented), &error)) {
+        setError(error);
         return;
     }
-    file.write(QJsonDocument(settings).toJson(QJsonDocument::Indented));
-    file.close();
     m_settings = settings;
     emit changed();
 }

@@ -1,6 +1,7 @@
 # Runs as root through pkexec: builds the ISO with mkarchiso and hands it to
-# the user. hyprbuildz passes the script with sh -c, so there's no file on disk
-# for anything else to swap out.
+# the user. Installed root-owned as /usr/lib/omacraft/iso-build.sh and run
+# only by the omacraft-iso helper, which checks the paths and takes the uid
+# and gid from pkexec.
 #
 #   $1  the prepared profile, in the user's cache
 #   $2  a path the app creates to ask for cancellation

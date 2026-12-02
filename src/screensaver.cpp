@@ -710,11 +710,18 @@ void Screensaver::setIdleSeconds(int seconds) {
     emit systemChanged();
 }
 
-void Screensaver::privileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done) {
+void Screensaver::privileged(const QStringList &arguments, std::function<void(bool)> done) {
+    if (!QFileInfo(kHelper).isExecutable()) {
+        setError("The hook goes in through the OmaCraft package's root helper (" + kHelper
+                 + "). Install it with bin/install, then try again.");
+        if (done)
+            done(false);
+        return;
+    }
     m_busy = true;
     emit systemChanged();
     // pkexec needs the shell's polkit agent; it's away while the shell restarts.
-    Proc::whenPolkitAgent(this, [this, script, arguments, done](const QString &problem) {
+    Proc::whenPolkitAgent(this, [this, arguments, done](const QString &problem) {
         if (!problem.isEmpty()) {
             m_busy = false;
             setError(problem);
@@ -723,13 +730,12 @@ void Screensaver::privileged(const QString &script, const QStringList &arguments
             emit systemChanged();
             return;
         }
-        runPrivileged(script, arguments, done);
+        runPrivileged(arguments, done);
     });
 }
 
-void Screensaver::runPrivileged(const QString &script, const QStringList &arguments, std::function<void(bool)> done) {
-    Proc::run(this, "pkexec", QStringList{"/bin/sh", "-c", script, "omasavr"} + arguments,
-              [this, done](const Proc::Result &result) {
+void Screensaver::runPrivileged(const QStringList &arguments, std::function<void(bool)> done) {
+    Proc::run(this, "pkexec", QStringList{kHelper} + arguments, [this, done](const Proc::Result &result) {
         m_busy = false;
         if (result.exitCode == 126)
             setError("The password prompt was dismissed, so nothing changed.");
@@ -749,15 +755,9 @@ void Screensaver::installHook() {
         setError(m_hookPath + " is something else's, so Screensaver leaves it alone.");
         return;
     }
-    const QString source = runnerDir() + "/hook";
-    QString error;
-    if (!Proc::writeAtomically(source, hookScript(), &error)) {
-        setError("Couldn't prepare the hook: " + error);
-        return;
-    }
-    // Only ever this one file, and never over someone else's.
-    privileged(R"(if [ -e "$2" ] && ! grep -q 'omacraft-omasavr-hook' "$2"; then echo "$2 isn't Screensaver's" >&2; exit 1; fi
-install -Dm755 "$1" "$2")", {source, m_hookPath}, [this](bool ok) {
+    // Only ever that one file, and never over someone else's: the helper
+    // checks again as root.
+    privileged({"install-hook"}, [this](bool ok) {
         if (ok)
             setNotice("Hook installed: the screensaver plays your effects.");
     });
@@ -766,7 +766,7 @@ install -Dm755 "$1" "$2")", {source, m_hookPath}, [this](bool ok) {
 void Screensaver::removeHook() {
     if (m_hook != "ours" && m_hook != "outdated")
         return;
-    privileged(R"(grep -q 'omacraft-omasavr-hook' "$1" && rm -f "$1")", {m_hookPath}, [this](bool ok) {
+    privileged({"remove-hook"}, [this](bool ok) {
         if (ok)
             setNotice("Hook removed: the screensaver is Omarchy's own again.");
     });

@@ -44,6 +44,12 @@ QString expandHome(const QString &path, const QString &home);
 // half-written file. Creates the parent folder.
 bool writeAtomically(const QString &path, const QByteArray &bytes, QString *error = nullptr);
 
+// For a file a shell plugin watches: a rename would leave its watcher on the
+// old file, so this writes into the same file instead. It writes over the old
+// contents and only then cuts off what's left, so the file is never empty
+// mid-write, and it says when any step fails. Creates the parent folder.
+bool writeInPlace(const QString &path, const QByteArray &bytes, QString *error = nullptr);
+
 // Where a program is on PATH, or empty.
 QString which(const QString &program);
 

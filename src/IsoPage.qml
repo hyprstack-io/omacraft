@@ -140,6 +140,7 @@ Item {
 
         // --- what's wrong, or what just happened ---
         Rectangle {
+            id: messageBox
             Layout.fillWidth: true
             visible: message.text !== ""
             implicitHeight: messageRow.implicitHeight + 20
@@ -157,7 +158,7 @@ Item {
                     id: message
                     Layout.fillWidth: true
                     wrapMode: Text.WordWrap
-                    color: parent.parent.bad ? theme.dangerText : theme.text
+                    color: messageBox.bad ? theme.dangerText : theme.text
                     text: iso.error !== "" ? iso.error : iso.notice !== "" ? iso.notice : iso.missing
                 }
                 Button {

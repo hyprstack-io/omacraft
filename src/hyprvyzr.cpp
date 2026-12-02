@@ -517,17 +517,11 @@ void Hyprvyzr::loadSettings() {
 
 void Hyprvyzr::saveSettings() {
     // In place, not through a rename: the carousel's FileView follows it.
-    QJsonObject settings = readObject(settingsPath());
-    settings.insert("cardEffect", m_cardEffect);
-    settings.insert("cardSpeed", m_cardSpeed);
-    settings.insert("showTitle", m_showTitle);
-    QDir().mkpath(QFileInfo(settingsPath()).absolutePath());
-    QFile file(settingsPath());
-    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
-        setError("Can't write " + settingsPath() + ": " + file.errorString());
+    QString error;
+    if (!WallPicker::saveCardSettings(settingsPath(), m_cardEffect, m_cardSpeed, m_showTitle, &error)) {
+        setError(error);
         return;
     }
-    file.write(QJsonDocument(settings).toJson(QJsonDocument::Indented));
     emit changed();
 }
 
