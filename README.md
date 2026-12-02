@@ -65,6 +65,16 @@ report needs:
 omacraft-doctor
 ```
 
+For the whole picture, open the **OmaDamn Dashboard**: from **About** in OmaCraft, or with `omacraft omadamn` in a terminal of at least 140×40. On one screen it shows:
+
+- every plugin's state;
+- the doctor's checks;
+- the shell's warnings per day and per plugin, for the last 14 days, with crashes marked;
+- OmaCraft's caches, days since the last update, and the machine;
+- the shell's journal, live.
+
+It follows the Omarchy theme as it changes and changes nothing itself. Keys `1`–`5` show or hide its parts, `Tab` and the arrows pick a row, `Enter` opens it, `c` copies it, `e` saves a Markdown report to `~/omacraft-reports`, `r` rescans and `q` quits. Piped, with `NO_COLOR` or with `--plain`, it prints that report instead. `--no-anim` skips the opening animation.
+
 | You have | What works |
 | --- | --- |
 | Omarchy 4 | Everything |
@@ -198,7 +208,18 @@ The lock stays a draft until you press **Use this lock**, which swaps out whatev
 
 `plugins/lock` is Omarchy's own lock service: PAM, the session lock and the fingerprint reader are unchanged. Its settings file holds looks only, and every value is range-checked wherever it's read, so a damaged file can't hide the password field or stop it taking keys. Unlock transitions run on a timer capped at 0.8 seconds, which releases the session whatever the effect does.
 
-The login screen is applied, not live, since SDDM's files take your password. `/usr/lib/omacraft/omacraft-login` is the only thing that runs as root. It allows a fixed list of settings, checks every value, and reads pictures as you, so it can't be pointed at a file you couldn't open. Theme colours are fixed when you apply, because the greeter runs before any theme exists. Going back to Omarchy's login deletes OmaCraft's override files; Omarchy's own are never edited.
+The login screen is applied, not live, since SDDM's files take your password. `/usr/lib/omacraft/omacraft-login` does that work as root. It allows a fixed list of settings, checks every value, and reads pictures as you, so it can't be pointed at a file you couldn't open. Theme colours are fixed when you apply, because the greeter runs before any theme exists. Going back to Omarchy's login deletes OmaCraft's override files; Omarchy's own are never edited.
+
+OmaCraft never runs as root itself. Everything that changes the system goes through one of four root-owned helpers in `/usr/lib/omacraft`, run with pkexec. Their polkit actions name each helper's exact path and, for OmaBuilds and Screensaver, each task, so the password prompt says which task it's for (building, erasing a drive, installing the hook):
+
+| Helper | Used by | What it may do |
+| --- | --- | --- |
+| `omacraft-login` | Lock & Logon | Write the SDDM theme and `/etc/sddm.conf.d/zz-omacraft-*.conf` |
+| `omacraft-iso` | OmaBuilds | Build an ISO, write one to a drive you confirmed by name, install archiso |
+| `omacraft-screensaver` | Screensaver | Install or remove its hook at `/usr/local/bin/omarchy-screensaver`, never over another program's file |
+| `omacraft-bootsplash` | Boot Splash | Set an installed Plymouth theme and rebuild the initramfs |
+
+Each helper checks its own arguments and runs only root-owned scripts installed beside it, never a file you hand it. A build run from the source tree has no helpers: install the package (`bin/install`) first. `omacraft-doctor` says whether they're there.
 
 With automatic login on, which is Omarchy's default on an encrypted disk, the login screen only shows after you log out. The Login tab says so, and turning it off means a second password at boot.
 

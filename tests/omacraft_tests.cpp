@@ -18,6 +18,7 @@
 #include <QScopeGuard>
 #include "bar.h"
 #include "edgetab.h"
+#include "omadamn/opener.h"
 #include "hardware.h"
 #include "introreel.h"
 #include "omascii.h"
@@ -140,6 +141,27 @@ void OmacraftTests::savesAtomically()
     QFile file(path);
     QVERIFY(file.open(QIODevice::ReadOnly));
     QCOMPARE(file.readAll(), QByteArray("two"));
+}
+
+void OmacraftTests::savesInPlaceForWatchers()
+{
+    // Same file (a watcher stays on it), longer then shorter contents, and a
+    // failure is reported rather than ignored.
+    QTemporaryDir dir;
+    const QString path = dir.path() + "/deep/settings.json";
+    QVERIFY(Proc::writeInPlace(path, "a longer first version"));
+    struct stat before {};
+    QCOMPARE(::stat(QFile::encodeName(path).constData(), &before), 0);
+    QVERIFY(Proc::writeInPlace(path, "short"));
+    struct stat after {};
+    QCOMPARE(::stat(QFile::encodeName(path).constData(), &after), 0);
+    QCOMPARE(after.st_ino, before.st_ino);
+    QFile file(path);
+    QVERIFY(file.open(QIODevice::ReadOnly));
+    QCOMPARE(file.readAll(), QByteArray("short"));
+    QString error;
+    QVERIFY(!Proc::writeInPlace(dir.path(), "x", &error));
+    QVERIFY(error.contains(dir.path()));
 }
 
 void OmacraftTests::expandsHomeAndQuotes()
@@ -823,6 +845,30 @@ void OmacraftTests::edgeTabFollowsThePointerRoundTheEdge()
     QCOMPARE(again.title(), QString("Craft"));
     again.reset();
     QCOMPARE(EdgeTab(home.path()).length(), 150);
+}
+
+void OmacraftTests::introReelKeepsOnlyRecentIntros()
+{
+    // Each setting makes a new file; the oldest go once there are too many,
+    // except one still in use.
+    QTemporaryDir dir;
+    const QDateTime now = QDateTime::currentDateTime();
+    for (int i = 0; i < 6; ++i) {
+        QFile file(dir.filePath(QString("beams-%1.json").arg(i)));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.write("{}");
+        // Flushed first, or closing it would write and reset the time.
+        QVERIFY(file.flush());
+        // beams-0 is the newest, beams-5 the oldest.
+        QVERIFY(file.setFileTime(now.addSecs(-60 * i), QFileDevice::FileModificationTime));
+    }
+    QFile other(dir.filePath("notes.txt"));
+    QVERIFY(other.open(QIODevice::WriteOnly));
+    other.close();
+    QCOMPARE(IntroReel::pruneCache(dir.path(), 3, {dir.filePath("beams-4.json")}), 2);
+    QStringList left = QDir(dir.path()).entryList(QDir::Files, QDir::Name);
+    QCOMPARE(left, (QStringList{"beams-0.json", "beams-1.json", "beams-2.json", "beams-4.json", "notes.txt"}));
+    QCOMPARE(IntroReel::pruneCache(dir.path() + "/missing", 3), 0);
 }
 
 void OmacraftTests::introReelDrawsTheTitleItsOwnWay()
@@ -1512,9 +1558,10 @@ void OmacraftTests::bootSplashReadsTheThemeAndWhereToGoBack() {
     QVERIFY(splash.on());
 
     const QString command = BootSplash::switchCommand("hyprstack-boot");
-    QVERIFY(command.startsWith("sudo plymouth-set-default-theme 'hyprstack-boot' && "));
-    QVERIFY(command.contains("limine-mkinitcpio"));
-    QVERIFY(command.contains("mkinitcpio -P"));
+    // Through the one root helper, never sudo or a root shell.
+    QVERIFY(command.startsWith("pkexec '/usr/lib/omacraft/omacraft-bootsplash' 'hyprstack-boot' && "));
+    QVERIFY(!command.contains("sudo"));
+    QCOMPARE(BootSplash::switchCommand("it's").count("'\\''"), 2);
 }
 
 
@@ -1543,6 +1590,18 @@ esac
 )").arg(dir).toUtf8());
     QFile::setPermissions(path, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
     return path;
+}
+
+// Puts a fake omarchy-toggle-enabled first on PATH, answering "the off
+// toggle isn't set", so the tests never ask the real system. PATH is put
+// back when the returned guard goes.
+auto fakeToggles(const QString &dir) {
+    const QString bin = dir + "/toggle-bin";
+    writeFile(bin + "/omarchy-toggle-enabled", "#!/bin/sh\nexit 1\n");
+    QFile::setPermissions(bin + "/omarchy-toggle-enabled", QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
+    const QByteArray path = qgetenv("PATH");
+    qputenv("PATH", (bin + ":").toUtf8() + path);
+    return qScopeGuard([path] { qputenv("PATH", path); });
 }
 
 } // namespace
@@ -1631,6 +1690,7 @@ void OmacraftTests::screensaverKeepsItsArtPlain() {
 
 void OmacraftTests::screensaverKnowsWhoseHookItIs() {
     QTemporaryDir dir;
+    const auto toggles = fakeToggles(dir.path());
     const QString hook = dir.path() + "/omarchy-screensaver";
     Screensaver saver([] { return QString(); }, dir.path(), hook, dir.path());
     saver.refreshSystem();
@@ -1658,6 +1718,7 @@ void OmacraftTests::screensaverKnowsWhoseHookItIs() {
 
 void OmacraftTests::screensaverSetsTheIdleTimeInPlace() {
     QTemporaryDir home;
+    const auto toggles = fakeToggles(home.path());
     const QString shell = home.path() + "/.config/omarchy/shell.json";
     writeFile(shell, R"({"idle":{"screensaver":150,"lock":300},"bar":{"position":"top"}})");
     const auto inode = inodeOf(shell);
@@ -2739,10 +2800,19 @@ void OmacraftTests::aboutShowsCreditsAndTheRealLicence() {
     context->setContextProperty("theme", &theme);
     context->setContextProperty("aboutLicense", license);
     context->setContextProperty("aboutNotices", notices);
+    Omadamn::Launcher omadamnOpener(false);
+    context->setContextProperty("omadamn", &omadamnOpener);
     h.load("AboutDialog { id: about; objectName: 'about' }", {1000, 700});
     if (QTest::currentTestFailed()) return;
     QVERIFY(h.named("aboutSite"));
     QVERIFY(h.named("aboutCopyright")->property("text").toString().contains("2026 skll"));
+    // The OmaDamn link opens this binary's dashboard in a terminal.
+    QQuickItem *omadamnLink = qobject_cast<QQuickItem *>(h.named("aboutOmadamn"));
+    QVERIFY(omadamnLink);
+    QVERIFY(omadamnLink->property("text").toString().contains("OmaDamn Dashboard"));
+    QTest::mouseClick(h.window, Qt::LeftButton, {}, omadamnLink->mapToScene({20, 8}).toPoint());
+    QTRY_VERIFY(!omadamnOpener.lastCommand().isEmpty());
+    QCOMPARE(omadamnOpener.lastCommand().mid(omadamnOpener.lastCommand().size() - 2).last(), QString("omadamn"));
     h.shot("about");
     QObject *about = h.named("about");
     about->setProperty("tab", "credits");

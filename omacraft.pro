@@ -9,6 +9,7 @@ VERSION = $$cat($$PWD/VERSION)
 DEFINES += OMACRAFT_VERSION=\\\"$$VERSION\\\"
 
 HEADERS += \
+    src/omadamn/screen.h src/omadamn/scan.h src/omadamn/view.h src/omadamn/dashboard.h src/omadamn/opener.h \
     src/agentdock.h \
     src/animations.h \
     src/introreel.h \
@@ -50,6 +51,7 @@ HEADERS += \
     src/store.h
 
 SOURCES += \
+    src/omadamn/screen.cpp src/omadamn/scan.cpp src/omadamn/view.cpp src/omadamn/dashboard.cpp src/omadamn/opener.cpp \
     src/main.cpp \
     src/agentdock.cpp \
     src/edgetab.cpp \

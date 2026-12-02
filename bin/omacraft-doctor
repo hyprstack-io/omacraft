@@ -16,8 +16,120 @@ info() { printf '  %-12s %s\n' "$1" "${2:-unknown}"; }
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 
-echo 'OmaCraft doctor'
-echo
+# The title: "OmaCraft Doctor" in omascii's ANSI Shadow lettering, swept in
+# from the left in the Omarchy theme's colours. Plain text when the output
+# isn't a terminal (a bug report pasted from it stays readable), with
+# NO_COLOR or OMACRAFT_DOCTOR_PLAIN set, on a terminal too narrow or without
+# UTF-8, and without the sweep when TERM can't move the cursor.
+title_art=$(cat <<'ART'
+ ██████╗ ███╗   ███╗ █████╗  ██████╗██████╗  █████╗ ███████╗████████╗
+██╔═══██╗████╗ ████║██╔══██╗██╔════╝██╔══██╗██╔══██╗██╔════╝╚══██╔══╝
+██║   ██║██╔████╔██║███████║██║     ██████╔╝███████║█████╗     ██║
+██║   ██║██║╚██╔╝██║██╔══██║██║     ██╔══██╗██╔══██║██╔══╝     ██║
+╚██████╔╝██║ ╚═╝ ██║██║  ██║╚██████╗██║  ██║██║  ██║██║        ██║
+ ╚═════╝ ╚═╝     ╚═╝╚═╝  ╚═╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝        ╚═╝
+
+██████╗  ██████╗  ██████╗████████╗ ██████╗ ██████╗
+██╔══██╗██╔═══██╗██╔════╝╚══██╔══╝██╔═══██╗██╔══██╗
+██║  ██║██║   ██║██║        ██║   ██║   ██║██████╔╝
+██║  ██║██║   ██║██║        ██║   ██║   ██║██╔══██╗
+██████╔╝╚██████╔╝╚██████╗   ██║   ╚██████╔╝██║  ██║
+╚═════╝  ╚═════╝  ╚═════╝   ╚═╝    ╚═════╝ ╚═╝  ╚═╝
+ART
+)
+
+hex_rgb() { # "#rrggbb" -> "r;g;b", or nothing
+  [[ $1 =~ ^#?([0-9a-fA-F]{2})([0-9a-fA-F]{2})([0-9a-fA-F]{2})$ ]] || return 1
+  printf '%d;%d;%d' "0x${BASH_REMATCH[1]}" "0x${BASH_REMATCH[2]}" "0x${BASH_REMATCH[3]}"
+}
+
+theme_color() { # key -> its "#rrggbb" in the current theme's colors.toml
+  local file
+  for file in "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml" \
+    "$config/omarchy/current/theme/colors.toml"; do
+    [[ -r $file ]] || continue
+    sed -nE "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"(#[0-9a-fA-F]{6})\".*/\1/p" "$file" | head -n1
+    return
+  done
+}
+
+show_title() {
+  local -a lines
+  mapfile -t lines <<<"$title_art"
+  local width=0 line
+  for line in "${lines[@]}"; do ((${#line} > width)) && width=${#line}; done
+
+  if [[ ! -t 1 || -n ${NO_COLOR:-} || -n ${OMACRAFT_DOCTOR_PLAIN:-} || ${TERM:-dumb} == dumb ]] ||
+    [[ $(locale charmap 2>/dev/null) != UTF-8 ]] || (($(tput cols 2>/dev/null || echo 0) < width + 2)); then
+    echo 'OmaCraft Doctor'
+    echo
+    return
+  fi
+
+  # Accent to a second theme hue across the letters, as the apps' borders run.
+  local from to
+  from=$(hex_rgb "$(theme_color accent)") || from='81;179;252'
+  to=$(hex_rgb "$(theme_color magenta)") || to=$(hex_rgb "$(theme_color blue)") || to='214;122;232'
+  local truecolor=0
+  [[ ${COLORTERM:-} == truecolor || ${COLORTERM:-} == 24bit ]] && truecolor=1
+  local fr fg fb tr tg tb
+  IFS=';' read -r fr fg fb <<<"$from"
+  IFS=';' read -r tr tg tb <<<"$to"
+
+  # One colour per column, then each line as a run of coloured cells, so a
+  # frame is only a matter of printing the first few cells.
+  local -a colors
+  local x
+  for ((x = 0; x < width; x++)); do
+    if ((truecolor)); then
+      colors[x]=$'\e[38;2;'"$((fr + (tr - fr) * x / (width - 1)));$((fg + (tg - fg) * x / (width - 1)));$((fb + (tb - fb) * x / (width - 1)))m"
+    else
+      colors[x]=$'\e[1;3'"$((x * 2 < width ? 5 : 4))m" # magenta then blue, as near as 16 colours get
+    fi
+  done
+  local -a cells
+  local row=0 ch
+  for line in "${lines[@]}"; do
+    for ((x = 0; x < width; x++)); do
+      ch=${line:x:1}
+      cells[row * width + x]="${colors[x]}${ch:- }"
+    done
+    ((row++))
+  done
+  local rows=${#lines[@]} reset=$'\e[0m' edge=$'\e[1;97m'
+
+  draw() { # columns to show; the column at the edge is lit bright
+    local upto=$1 r out c
+    for ((r = 0; r < rows; r++)); do
+      out='  '
+      for ((c = 0; c < upto && c < width; c++)); do out+=${cells[r * width + c]}; done
+      if ((upto < width)); then
+        ch=${lines[r]:upto:1}
+        [[ -n ${ch// /} ]] && out+="$edge$ch"
+      fi
+      printf '%s%s\e[K\n' "$out" "$reset"
+    done
+  }
+
+  echo
+  if tput cuu1 >/dev/null 2>&1; then
+    # About half a second, then the finished title stays.
+    printf '\e[?25l'
+    trap 'printf "\e[0m\e[?25h"' EXIT
+    trap 'printf "\e[0m\e[?25h"; exit 130' INT TERM
+    local step=$(((width + 15) / 16)) shown
+    for ((shown = 0; shown < width; shown += step)); do
+      draw "$shown"
+      printf '\e[%dA' "$rows"
+      sleep 0.03
+    done
+  fi
+  draw "$width"
+  printf '\e[?25h'
+  printf '  %s%s\n\n' "$(tput dim 2>/dev/null)Checks this machine for OmaCraft and its plugins" "$reset"
+}
+
+show_title
 echo 'Needed'
 
 if [[ -f /etc/arch-release ]] || grep -qE '^ID(_LIKE)?=.*arch' /etc/os-release 2>/dev/null; then
@@ -95,10 +207,36 @@ else
   warned 'JetBrainsMono Nerd Font not found, so icons will show as boxes'
 fi
 
-if pgrep -f 'polkit.*(agent|authentication)|hyprpolkitagent' >/dev/null 2>&1; then
+# On Omarchy 4 the agent is the shell's own omarchy.polkit plugin, not a
+# process of its own; a standalone agent counts too.
+polkit_plugin=
+if has omarchy-shell; then
+  polkit_plugin=$(timeout 5 omarchy-shell shell listPlugins 2>/dev/null |
+    python3 -c 'import json, sys
+for p in json.load(sys.stdin):
+    if p.get("id") == "omarchy.polkit":
+        print("on" if p.get("enabled") else "off")' 2>/dev/null)
+fi
+if [[ $polkit_plugin == on ]]; then
+  pass "Polkit agent (the shell's omarchy.polkit)"
+elif pgrep -f 'polkit.*(agent|authentication)|hyprpolkitagent' >/dev/null 2>&1; then
   pass 'Polkit agent running'
+elif [[ $polkit_plugin == off ]]; then
+  warned "The shell's polkit agent is off: turn it on with omarchy-shell shell setPluginEnabled omarchy.polkit true"
 else
-  warned 'No polkit agent seen: Screensaver installs and OmaBuilds need one to ask for your password'
+  warned 'No polkit agent seen: Login, OmaBuilds, Screensaver and Boot Splash need one to ask for your password'
+fi
+
+# The root helpers come with the package; a build run from the source tree
+# without them can't change system files.
+missing_helpers=()
+for helper in omacraft-login omacraft-iso omacraft-screensaver omacraft-bootsplash; do
+  [[ -x /usr/lib/omacraft/$helper ]] || missing_helpers+=("$helper")
+done
+if ((${#missing_helpers[@]} == 0)); then
+  pass 'Root helpers installed'
+else
+  warned "Root helpers missing (${missing_helpers[*]}): Login, OmaBuilds, Screensaver and Boot Splash need the package's, from bin/install"
 fi
 
 if pgrep -x xdg-desktop-portal >/dev/null 2>&1 || ! has systemctl \

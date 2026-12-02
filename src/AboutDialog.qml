@@ -99,6 +99,39 @@ Rectangle {
                     HoverHandler { id: siteHover; cursorShape: Qt.PointingHandCursor }
                     TapHandler { onTapped: about.openLink("https://hyprstack.io") }
                 }
+                // OmaDamn: this machine's OmaCraft diagnostics, in a terminal.
+                Label {
+                    id: omadamnLink
+                    objectName: "aboutOmadamn"
+                    property string problem: ""
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.topMargin: 2
+                    text: "  OmaDamn Dashboard"
+                    color: theme.accent
+                    font.pixelSize: 14
+                    font.underline: omadamnHover.hovered || omadamnLink.activeFocus
+                    font.weight: Font.DemiBold
+                    activeFocusOnTab: true
+                    Accessible.role: Accessible.Link
+                    Accessible.name: "OmaDamn Dashboard: open OmaCraft's diagnostics in a terminal"
+                    function open() {
+                        problem = omadamn.open() ? "" : "No terminal launcher found (omarchy-launch-tui or xdg-terminal-exec)."
+                    }
+                    Keys.onReturnPressed: open()
+                    Keys.onSpacePressed: open()
+                    HoverHandler { id: omadamnHover; cursorShape: Qt.PointingHandCursor }
+                    TapHandler { onTapped: omadamnLink.open() }
+                    ToolTip.visible: omadamnHover.hovered
+                    ToolTip.delay: 500
+                    ToolTip.text: "Plugins, checks, shell warnings, crashes and caches, live in a terminal (omacraft omadamn)"
+                }
+                Label {
+                    visible: omadamnLink.problem !== ""
+                    Layout.alignment: Qt.AlignHCenter
+                    text: omadamnLink.problem
+                    color: theme.dangerText
+                    font.pixelSize: 12
+                }
                 Label {
                     objectName: "aboutCopyright"
                     Layout.alignment: Qt.AlignHCenter

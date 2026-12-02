@@ -24,6 +24,8 @@
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 
 #include "agentdock.h"
+#include "omadamn/dashboard.h"
+#include "omadamn/opener.h"
 #include "animations.h"
 #include "asciiview.h"
 #include "bar.h"
@@ -84,6 +86,41 @@ int main(int argc, char *argv[]) {
     if (argc > 1 && (QString(argv[1]) == "--version" || QString(argv[1]) == "-V")) {
         QTextStream(stdout) << "omacraft " << OMACRAFT_VERSION << Qt::endl;
         return 0;
+    }
+
+    // `omacraft omadamn [--no-anim] [--plain]`: the OmaDamn Dashboard, a
+    // terminal view of how OmaCraft and its plugins are doing. It reads and
+    // changes nothing; without a terminal it prints a Markdown report.
+    if (argc > 1 && QString(argv[1]) == "omadamn") {
+        QCoreApplication app(argc, argv);
+        app.setApplicationName("omacraft");
+        app.setApplicationVersion(OMACRAFT_VERSION);
+        Omadamn::Dashboard::Options options;
+        for (int i = 2; i < argc; ++i) {
+            const QString option = argv[i];
+            if (option == "--no-anim")
+                options.animate = false;
+            else if (option == "--plain")
+                options.plain = true;
+            else if (option == "--help" || option == "-h") {
+                QTextStream(stdout) << "omacraft omadamn [--no-anim] [--plain]\n\n"
+                                       "The OmaDamn Dashboard: OmaCraft's plugins, the doctor's checks, the shell's\n"
+                                       "warnings and crashes, caches and the machine, in one terminal screen. It\n"
+                                       "changes nothing. Needs a terminal of at least 140x40; piped, with NO_COLOR\n"
+                                       "or --plain it prints the same findings as Markdown instead.\n\n"
+                                       "Keys: 1-5 show or hide the instruments, subsystems, plugins, problems and\n"
+                                       "live events; Tab moves between the lists; up/down, PgUp/PgDn, Home/End\n"
+                                       "select; Enter opens the selection; c copies it; e exports a Markdown\n"
+                                       "report to ~/omacraft-reports; r rescans; q quits.\n";
+                return 0;
+            } else {
+                QTextStream(stderr) << "omacraft omadamn: unknown option " << option << " (try --help)\n";
+                return 2;
+            }
+        }
+        Omadamn::Dashboard dashboard(options);
+        dashboard.run();
+        return app.exec();
     }
 
     // `omacraft --sync-colors` is the theme-set hook's: no window, just bring
@@ -387,6 +424,8 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<SyntaxHighlighter>("Omacraft", 1, 0, "SyntaxHighlighter");
     qmlRegisterType<AsciiView>("Omacraft", 1, 0, "AsciiView");
 
+    // Outlives the engine, which reads it.
+    Omadamn::Launcher omadamnLauncher;
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&market.imageCache());
     engine.addImageProvider("icon", new IconProvider);
@@ -419,6 +458,7 @@ int main(int argc, char *argv[]) {
     context->setContextProperty("cursorIcons", &cursorIcons);
     context->setContextProperty("gnomeLook", &gnomeLook);
     context->setContextProperty("edgeTab", &edgeTab);
+    context->setContextProperty("omadamn", &omadamnLauncher);
     // About Us shows the licence and notices as they're shipped.
     const auto builtIn = [](const QString &path) {
         QFile file(path);
