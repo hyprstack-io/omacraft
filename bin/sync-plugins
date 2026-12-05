@@ -24,7 +24,9 @@ hyprvyzr    $HOME/hyprstack.io/hyprvyze/plugin
 "
 
 status=0
-echo "$plugins" | while read -r name source; do
+# A here-document, not a pipe: a piped loop runs in a subshell, and the
+# status it sets would never reach the exit below.
+while read -r name source; do
   [ -n "$name" ] || continue
   if [ ! -f "$source/manifest.json" ]; then
     echo "skip $name: no plugin at $source"
@@ -45,5 +47,7 @@ echo "$plugins" | while read -r name source; do
     rsync "$@"
     echo "$name  <- $source"
   fi
-done
+done <<EOF
+$plugins
+EOF
 exit "$status"
