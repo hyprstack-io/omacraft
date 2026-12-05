@@ -1,6 +1,6 @@
 # Maintainer: HyprStack.io <159516417+hyprstack-io@users.noreply.github.com>
 pkgname=omacraft
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='One home for the Omarchy shell plugins, Dotfile Generator and the OmaBuilds ISO builder'
 arch=('x86_64' 'aarch64')
@@ -26,14 +26,17 @@ optdepends=('omarchy: the Omarchy 4 shell every plugin runs in; plain Hyprland c
             'swaync: notifications styled in ROFIoma'
             'python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window'
             'alienflare: the keyboard lights on Alienware laptops')
-makedepends=('gcc' 'make' 'rsync')
+makedepends=('gcc' 'make' 'rsync' 'git')
 options=('!debug')
 install=omacraft.install
-source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('b2f39d9bd786cfa76cb15a0441aded76d57627e2aa2be80c026763a97903f79f')
+# The release tag, signed by HyprStack.io: makepkg refuses to build unless the
+# tag's signature checks out against validpgpkeys (keys/pgp has the key).
+source=("$pkgname::git+$url.git#tag=v$pkgver?signed")
+sha256sums=('SKIP')
+validpgpkeys=('DCF4FDCECBA1F840BF9C178C38A95C756403AFF6') # HyprStack.io
 
 _root() {
-  echo "${_tree:-$srcdir/$pkgname-$pkgver}"
+  echo "${_tree:-$srcdir/$pkgname}"
 }
 
 build() {

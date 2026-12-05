@@ -47,7 +47,7 @@ Or build a release yourself:
 
 ```sh
 sudo pacman -S --needed base-devel git
-git clone --branch v0.3.0 https://github.com/hyprstack-io/omacraft.git
+git clone --branch v0.4.0 https://github.com/hyprstack-io/omacraft.git
 cd omacraft
 bin/install
 ```
@@ -57,6 +57,17 @@ Quickshell, Hyprland, Python with Pillow, Node.js and the smaller tools the
 pages call. OmaCraft then shows up in the app launcher. Each
 [release](https://github.com/hyprstack-io/omacraft/releases) also has a built package
 for x86_64, for `sudo pacman -U omacraft-*.pkg.tar.zst`.
+
+Releases are signed by HyprStack.io, key
+`DCF4FDCECBA1F840BF9C178C38A95C756403AFF6`. The AUR package only builds from a
+tag that key signed; yay and paru offer to import the key the first time. To
+check by hand:
+
+```sh
+gpg --recv-keys DCF4FDCECBA1F840BF9C178C38A95C756403AFF6  # or gpg --import keys/pgp/*.asc from the AUR repo
+git verify-tag v0.4.0                                     # in a clone
+gpg --verify omacraft-0.4.0-1-x86_64.pkg.tar.zst.sig      # a package from the releases page
+```
 
 Then check the machine. This changes nothing, and its output is what a bug
 report needs:

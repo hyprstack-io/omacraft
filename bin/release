@@ -1,19 +1,38 @@
 #!/bin/sh
-# Getting a version out.
-#   bin/release check   everything that must hold before tagging
-#   bin/release aur     after the tag is on GitHub: pin the tarball's checksum
-#                       in packaging/aur and write its .SRCINFO
+# Getting a version out. In order:
+#   bin/release check     everything that must hold before tagging
+#   bin/release tag       sign the tag v<VERSION> with the release key
+#   (git push origin main v<VERSION>)
+#   bin/release aur       check the pushed tag and write packaging/aur/.SRCINFO
+#   bin/release package   build the package from the pushed tag and sign it,
+#                         into dist/, for the GitHub release
 set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
 cd "$ROOT"
 version=$(cat VERSION)
+tag="v$version"
 aur=packaging/aur
+# The release key: the PKGBUILD's validpgpkeys, which makepkg checks the tag
+# against, and the key git signs tags with here.
+key=$(sed -n "s/^validpgpkeys=('\([0-9A-F]\{40\}\)').*/\1/p" "$aur/PKGBUILD")
+
+signing_key_ok() {
+  [ -n "$key" ] || { echo "$aur/PKGBUILD has no validpgpkeys." >&2; return 1; }
+  [ "$(git config user.signingkey)" = "$key" ] \
+    || { echo "git signs with '$(git config user.signingkey)', not the release key $key: git config user.signingkey $key" >&2; return 1; }
+  gpg --list-secret-keys "$key" >/dev/null 2>&1 || { echo "The secret key $key isn't on this machine." >&2; return 1; }
+  [ -f "$aur/keys/pgp/$key.asc" ] || { echo "$aur/keys/pgp/$key.asc is missing: gpg --armor --export $key" >&2; return 1; }
+  # The exported key must be the release key, as the AUR helpers import it.
+  gpg --show-keys --with-colons "$aur/keys/pgp/$key.asc" | grep -q "^fpr:::::::::$key:" \
+    || { echo "$aur/keys/pgp/$key.asc holds a different key." >&2; return 1; }
+}
 
 case ${1:-} in
 check)
-  [ -z "$(git status --porcelain)" ] || { echo "Commit first: the tag ships what's committed."; exit 1; }
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit first: the tag ships what's committed."; exit 1; }
   grep -q "^pkgver=$version$" "$aur/PKGBUILD" || { echo "$aur/PKGBUILD doesn't say $version."; exit 1; }
+  signing_key_ok
   bin/sync-plugins --check
   if git grep -nIE '/home/skll|~/Work/omacraft/build' -- src plugins bin/stage packaging; then
     echo "A developer's path would ship."
@@ -22,22 +41,39 @@ check)
   bin/build
   [ "$(build/omacraft --version)" = "omacraft $version" ]
   bin/test
-  echo "Ready: git tag v$version && git push origin main v$version, then bin/release aur"
+  echo "Ready: bin/release tag"
+  ;;
+tag)
+  signing_key_ok
+  [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit first: the tag ships what's committed."; exit 1; }
+  git rev-parse -q --verify "refs/tags/$tag" >/dev/null && { echo "$tag already exists."; exit 1; }
+  git tag -s -u "$key" -m "OmaCraft $version" "$tag"
+  git verify-tag "$tag"
+  echo "Signed $tag. Next: git push origin main $tag, then bin/release aur"
   ;;
 aur)
-  url="https://github.com/hyprstack-io/omacraft/archive/refs/tags/v$version.tar.gz"
-  tarball=$(mktemp)
-  trap 'rm -f "$tarball"' EXIT
-  # Download first: piping curl into sha256sum pins the empty file's hash on a 404.
-  curl -fsSL -o "$tarball" "$url" || { echo "Couldn't download $url: is the repo public and v$version pushed (git push origin v$version)?" >&2; exit 1; }
-  [ -s "$tarball" ] || { echo "$url came back empty." >&2; exit 1; }
-  sum=$(sha256sum "$tarball" | cut -d' ' -f1)
-  sed -i "s/^sha256sums=.*/sha256sums=('$sum')/" "$aur/PKGBUILD"
+  signing_key_ok
+  # The tag on GitHub must be this one, signed: the AUR builds from it.
+  remote=$(git ls-remote origin "refs/tags/$tag" | cut -f1)
+  [ -n "$remote" ] || { echo "$tag isn't on GitHub yet: git push origin $tag" >&2; exit 1; }
+  [ "$remote" = "$(git rev-parse "refs/tags/$tag")" ] || { echo "GitHub's $tag isn't the one here." >&2; exit 1; }
+  git verify-tag "$tag"
   (cd "$aur" && makepkg --printsrcinfo > .SRCINFO)
-  echo "Pinned $sum. Copy PKGBUILD, omacraft.install and .SRCINFO into the AUR repo and push."
+  echo "Wrote $aur/.SRCINFO. Commit it, then copy PKGBUILD, .SRCINFO, omacraft.install"
+  echo "and keys/ into the AUR repo (ssh://aur@aur.archlinux.org/omacraft.git) and push."
+  ;;
+package)
+  signing_key_ok
+  # Built in a scratch copy, from the pushed tag, exactly as the AUR builds it.
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  cp -r "$aur/." "$work/"
+  (cd "$work" && PKGDEST="$ROOT/dist" GPGKEY="$key" makepkg -f --sign)
+  ls -l "$ROOT/dist/"omacraft-"$version"-*.pkg.tar.zst*
+  echo "Attach the package and its .sig to the GitHub release of $tag."
   ;;
 *)
-  echo "usage: bin/release check | aur" >&2
+  echo "usage: bin/release check | tag | aur | package" >&2
   exit 2
   ;;
 esac

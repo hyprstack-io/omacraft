@@ -1,6 +1,6 @@
 pkgbase = omacraft
 	pkgdesc = One home for the Omarchy shell plugins, Dotfile Generator and the OmaBuilds ISO builder
-	pkgver = 0.3.0
+	pkgver = 0.4.0
 	pkgrel = 1
 	url = https://github.com/hyprstack-io/omacraft
 	install = omacraft.install
@@ -11,6 +11,7 @@ pkgbase = omacraft
 	makedepends = gcc
 	makedepends = make
 	makedepends = rsync
+	makedepends = git
 	depends = qt6-base
 	depends = qt6-declarative
 	depends = qt6-wayland
@@ -58,7 +59,8 @@ pkgbase = omacraft
 	optdepends = python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window
 	optdepends = alienflare: the keyboard lights on Alienware laptops
 	options = !debug
-	source = omacraft-0.3.0.tar.gz::https://github.com/hyprstack-io/omacraft/archive/refs/tags/v0.3.0.tar.gz
-	sha256sums = b2f39d9bd786cfa76cb15a0441aded76d57627e2aa2be80c026763a97903f79f
+	source = omacraft::git+https://github.com/hyprstack-io/omacraft.git#tag=v0.4.0?signed
+	validpgpkeys = DCF4FDCECBA1F840BF9C178C38A95C756403AFF6
+	sha256sums = SKIP
 
 pkgname = omacraft
