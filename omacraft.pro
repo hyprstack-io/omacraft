@@ -4,9 +4,17 @@ CONFIG += c++20 release
 TARGET = omacraft
 TEMPLATE = app
 
-# One version, shared with the package.
+# One version, shared with the package. It goes into a generated header, not
+# a -D flag: make doesn't recompile when a flag changes, so a bumped VERSION
+# kept the old number in the binary. The header is rewritten only when the
+# version changes, and main.cpp includes it, so a bump rebuilds main.o.
 VERSION = $$cat($$PWD/VERSION)
-DEFINES += OMACRAFT_VERSION=\\\"$$VERSION\\\"
+VERSION_HEADER = $$OUT_PWD/version.h
+VERSION_LINE = "$${LITERAL_HASH}define OMACRAFT_VERSION \"$$VERSION\""
+!equals(VERSION_LINE, $$cat($$VERSION_HEADER, lines)) {
+    write_file($$VERSION_HEADER, VERSION_LINE)|error("Couldn't write $$VERSION_HEADER")
+}
+INCLUDEPATH += $$OUT_PWD
 
 HEADERS += \
     src/omadamn/screen.h src/omadamn/scan.h src/omadamn/view.h src/omadamn/dashboard.h src/omadamn/opener.h \

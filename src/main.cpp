@@ -24,6 +24,7 @@
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 
 #include "activity.h"
+#include "version.h"
 #include "agentdock.h"
 #include "omadamn/dashboard.h"
 #include "omadamn/opener.h"
