@@ -1,11 +1,11 @@
 MIT License
 
-Copyright (c) 2026 skll
+Copyright (c) 2026 HyprStack.io
 
 This covers OmaCraft and the plugins in plugins/ (omabar16, Studio and
 hyprskin, Side Dock, Burn My Windows, Window Transitions, omascii, Folder
 trays, Wallpaper picker, Dotfile Generator) and the keyboard lights code
-shared with AlienFlare, all by skll.
+shared with AlienFlare, all by HyprStack.io.
 
 Portions (the theme watcher and the portal file picker) are adapted from
 Omacut, Copyright (c) David Heinemeier Hansson, under the same license.

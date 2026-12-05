@@ -136,7 +136,7 @@ Rectangle {
                     objectName: "aboutCopyright"
                     Layout.alignment: Qt.AlignHCenter
                     Layout.topMargin: 10
-                    text: "Copyright © 2026 skll"
+                    text: "Copyright © 2026 HyprStack.io"
                     color: theme.textSoft
                 }
                 Label {

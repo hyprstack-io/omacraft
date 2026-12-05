@@ -3,7 +3,7 @@
   "id": "omacraft.lock",
   "name": "Lock & Logon",
   "version": "1.0.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "MIT",
   "description": "Omarchy's lock screen with its layout, colours, opacity, images and transitions set from OmaCraft. Authentication is Omarchy's own, unchanged.",
   "kinds": [

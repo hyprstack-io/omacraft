@@ -2869,7 +2869,7 @@ void OmacraftTests::aboutShowsCreditsAndTheRealLicence() {
     h.load("AboutDialog { id: about; objectName: 'about' }", {1000, 700});
     if (QTest::currentTestFailed()) return;
     QVERIFY(h.named("aboutSite"));
-    QVERIFY(h.named("aboutCopyright")->property("text").toString().contains("2026 skll"));
+    QVERIFY(h.named("aboutCopyright")->property("text").toString().contains("2026 HyprStack.io"));
     // The OmaDamn link opens this binary's dashboard in a terminal.
     QQuickItem *omadamnLink = qobject_cast<QQuickItem *>(h.named("aboutOmadamn"));
     QVERIFY(omadamnLink);

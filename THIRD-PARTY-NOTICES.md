@@ -1,6 +1,6 @@
 # Third-party notices
 
-OmaCraft and the plugins it carries are © 2026 skll, under the MIT licence in
+OmaCraft and the plugins it carries are © 2026 HyprStack.io, under the MIT licence in
 [`LICENSE`](LICENSE). They contain, adapt or follow other people's work, listed
 here with each project's licence. Where code or data was copied or adapted, its
 licence and copyright notice go along with it, below and in the files named.

@@ -3,7 +3,7 @@
   "id": "omacraft.agentdock",
   "name": "Agent Dock",
   "version": "1.0.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "MIT",
   "description": "A slim dock on the right edge that expands into a resizable side panel with a tab per AI agent (Claude Code and Gemini by default), each running in its own terminal.",
   "kinds": ["panel", "bar-widget"],

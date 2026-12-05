@@ -3,7 +3,7 @@
   "id": "omacraft.animations",
   "name": "Animations",
   "version": "1.0.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "MIT",
   "description": "Pick Hyprland animation presets and tune their speed from the bar.",
   "kinds": [

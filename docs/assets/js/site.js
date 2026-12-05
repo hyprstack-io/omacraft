@@ -140,7 +140,7 @@
       $("#file-rows").append(more);
     }
     const c = REPO.commit;
-    $("#commit-author").textContent = c.author || "skll";
+    $("#commit-author").textContent = c.author || "HyprStack.io";
     const msg = $("#commit-msg"); msg.textContent = c.subject || ""; msg.href = `${REPO.url}/commit/${c.hash}`; msg.target = "_blank";
     const h = $("#commit-hash"); h.textContent = c.hash || ""; h.href = msg.href; h.target = "_blank";
     $("#commit-date").textContent = rel(c.date);

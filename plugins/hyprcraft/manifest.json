@@ -3,7 +3,7 @@
   "id": "omacraft.hyprcraft",
   "name": "HyprCraft",
   "version": "1.0.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "Apache-2.0",
   "description": "Hyprland and desktop config customizer that drops down from the Omarchy bar and can pop out into its own window.",
   "kinds": [

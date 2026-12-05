@@ -6,7 +6,7 @@
 
 # OmaCraft
 
-One app for the skll Omarchy plugins. It installs, enables and places each
+One app for the HyprStack.io Omarchy plugins. It installs, enables and places each
 one in the Omarchy shell, and holds all of their settings, beside the
 Launcher launcher's styles, the Dotfile Generator configurator and OmaBuilds, the
 hyprbuildz ISO builder.

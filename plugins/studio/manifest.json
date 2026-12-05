@@ -3,7 +3,7 @@
   "id": "omacraft.studio",
   "name": "Studio",
   "version": "1.3.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "MIT",
   "description": "One home for desktop styling: Wallhaven and local wallpapers with transitions and auto-change, Hyprland animation presets, wallpaper-driven colors (Hyprskin: Material, wallbash and pywal-style schemes with contrast control and template exports) with per-part control over what follows them, the launcher with rofi-style layouts and color schemes (omalauncher), and the bar customizer.",
   "kinds": [

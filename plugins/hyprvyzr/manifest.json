@@ -3,7 +3,7 @@
   "id": "omacraft.hyprvyzr",
   "name": "HyprVYZR",
   "version": "1.0.0",
-  "author": "skll",
+  "author": "HyprStack.io",
   "license": "MIT",
   "description": "Kasm Workspaces on the desktop: every workspace on your remote Kasm servers, the one on this machine and Kasm's images run natively in Docker, in a carousel like OmaCraft's wallpaper picker. Each session opens in its own popup window that minimises to a folder on the bar. OmaCraft's HyprVYZR page adds servers, installs a local one, sets the key and places the launchers.",
   "kinds": [

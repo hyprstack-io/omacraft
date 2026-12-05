@@ -1,4 +1,4 @@
-// omacraft — one home for the skll Omarchy plugins: installs, enables and
+// omacraft — one home for the HyprStack.io Omarchy plugins: installs, enables and
 // places them in the shell, and holds every one's settings, alongside the
 // HyprCraft configurator and the hyprbuildz ISO builder.
 
