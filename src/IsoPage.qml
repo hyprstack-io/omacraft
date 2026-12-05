@@ -661,6 +661,31 @@ Item {
                                         }
                                     }
                                 }
+                                // This machine's packages, as a list to pick from.
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 4
+                                    Button {
+                                        text: "\u{f0193}  Add my installed packages"
+                                        flat: true
+                                        focusPolicy: Qt.NoFocus
+                                        enabled: !win.building
+                                        onClicked: { win.commitFields(); iso.exportInstalledPackages(); }
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 500
+                                        ToolTip.text: "Saves the packages you installed yourself to " + win.home(iso.installedPackagesPath) + " and adds the ones from your repositories here"
+                                    }
+                                    Button {
+                                        text: "\u{f018f}  Copy my installed packages"
+                                        flat: true
+                                        focusPolicy: Qt.NoFocus
+                                        onClicked: iso.copyInstalledPackages()
+                                        ToolTip.visible: hovered
+                                        ToolTip.delay: 500
+                                        ToolTip.text: "Copies the packages you installed yourself to the clipboard, one per line"
+                                    }
+                                    Item { Layout.fillWidth: true }
+                                }
                             }
                         }
                     }

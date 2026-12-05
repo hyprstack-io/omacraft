@@ -460,6 +460,61 @@ private slots:
         QCOMPARE(backend.config().overlays.first().source, QString("/srv"));
     }
 
+    void mergesPackagesIntoTheField()
+    {
+        int added = -1;
+        QCOMPARE(IsoBuilder::withPackagesAdded("", {"git", "btop"}, &added), QString("# Installed on this machine\ngit\nbtop\n"));
+        QCOMPARE(added, 2);
+        // What's there stays, comments and all; only the missing ones go on.
+        QCOMPARE(IsoBuilder::withPackagesAdded("git # mine\nvim\n", {"git", "btop", "btop"}, &added),
+                 QString("git # mine\nvim\n\n# Installed on this machine\nbtop\n"));
+        QCOMPARE(added, 1);
+        QCOMPARE(IsoBuilder::withPackagesAdded("git btop", {"btop", "git"}, &added), QString("git btop"));
+        QCOMPARE(added, 0);
+    }
+
+    void savesInstalledPackages()
+    {
+        if (QStandardPaths::findExecutable("pacman").isEmpty())
+            QSKIP("pacman isn't on this machine");
+        const auto pacman = [](const QStringList &arguments) {
+            QProcess process;
+            process.start("pacman", arguments);
+            process.waitForFinished(30000);
+            return process.readAllStandardOutput();
+        };
+        const QByteArray expected = pacman({"-Qqe"});
+        const QStringList foreign = QString::fromUtf8(pacman({"-Qqem"})).split('\n', Qt::SkipEmptyParts);
+        QStringList fromRepos = QString::fromUtf8(expected).split('\n', Qt::SkipEmptyParts);
+        fromRepos.removeIf([&](const QString &package) { return foreign.contains(package); });
+
+        QTemporaryDir dir;
+        FakePicker picker;
+        IsoBuilder backend(&picker, dir.path() + "/config.json", dir.path() + "/configs");
+        backend.setPackages("mytool");
+        QCOMPARE(backend.installedPackagesPath(), dir.path() + "/installed-packages.txt");
+        backend.exportInstalledPackages();
+        QTRY_VERIFY_WITH_TIMEOUT(backend.notice() != "" || backend.error() != "", 30000);
+        QCOMPARE(backend.error(), QString());
+
+        QFile saved(backend.installedPackagesPath());
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), expected);
+
+        // The field keeps what was there and gains the repository packages.
+        QStringList inField = fromRepos;
+        inField.removeAll("mytool");
+        QCOMPARE(Profile::parsePackages(backend.packages()), QStringList{"mytool"} + inField);
+        QVERIFY(backend.canUndo());
+
+        // A second press finds nothing new to add.
+        backend.dismissMessages();
+        backend.exportInstalledPackages();
+        QTRY_VERIFY_WITH_TIMEOUT(backend.notice() != "", 30000);
+        QVERIFY(backend.notice().contains("added 0 to Extra packages"));
+        QCOMPARE(Profile::parsePackages(backend.packages()), QStringList{"mytool"} + inField);
+    }
+
     void reportsMissingArchiso()
     {
         QTemporaryDir dir;

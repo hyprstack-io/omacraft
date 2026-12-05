@@ -1,12 +1,14 @@
 #include "isobuilder.h"
 #include "proc.h"
 
+#include <QClipboard>
 #include <QCoreApplication>
 #include <QDate>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QJsonDocument>
 #include <QRegularExpression>
 #include <QSaveFile>
@@ -650,6 +652,76 @@ void IsoBuilder::setNotice(const QString &message) {
     m_notice = message;
     m_error.clear();
     emit messageChanged();
+}
+
+QString IsoBuilder::installedPackagesPath() const {
+    return QFileInfo(m_configPath).absolutePath() + "/installed-packages.txt";
+}
+
+void IsoBuilder::listInstalledPackages(std::function<void(const QStringList &, const QStringList &)> done) {
+    // -e: only what was installed on purpose, not what came in as a dependency.
+    Proc::run(this, "pacman", {"-Qqe"}, [this, done](const Proc::Result &explicitly) {
+        if (!explicitly.ok()) {
+            setError("pacman couldn't list the installed packages: " + explicitly.message());
+            return;
+        }
+        const QStringList packages = QString::fromUtf8(explicitly.out).split('\n', Qt::SkipEmptyParts);
+        // -m: the ones no enabled repository has (the AUR's). pacman exits 1
+        // when there are none, so an empty list is fine either way.
+        Proc::run(this, "pacman", {"-Qqem"}, [done, packages](const Proc::Result &foreign) {
+            done(packages, QString::fromUtf8(foreign.out).split('\n', Qt::SkipEmptyParts));
+        });
+    });
+}
+
+QString IsoBuilder::withPackagesAdded(const QString &text, const QStringList &packages, int *added) {
+    const QStringList present = Profile::parsePackages(text);
+    QStringList missing;
+    for (const QString &package : packages) {
+        if (!present.contains(package) && !missing.contains(package))
+            missing.append(package);
+    }
+    if (added)
+        *added = missing.size();
+    if (missing.isEmpty())
+        return text;
+    QString result = text.trimmed();
+    if (!result.isEmpty())
+        result += "\n\n";
+    return result + "# Installed on this machine\n" + missing.join('\n') + '\n';
+}
+
+void IsoBuilder::exportInstalledPackages() {
+    listInstalledPackages([this](const QStringList &packages, const QStringList &foreign) {
+        const QString path = installedPackagesPath();
+        QString problem;
+        if (!Proc::writeAtomically(path, packages.join('\n').toUtf8() + '\n', &problem)) {
+            setError("Couldn't save the package list: " + problem);
+            return;
+        }
+        // The field takes repository packages only: pacman can't fetch AUR
+        // ones for the ISO, and the build's package check would stop on them.
+        QStringList fromRepos = packages;
+        fromRepos.removeIf([&foreign](const QString &package) { return foreign.contains(package); });
+        int added = 0;
+        setPackages(withPackagesAdded(m_config.packages, fromRepos, &added));
+
+        QString notice = QString("Saved %1 installed packages to %2 and added %3 to Extra packages.")
+                             .arg(packages.size())
+                             .arg(QString(path).replace(QDir::homePath(), "~"))
+                             .arg(added);
+        const int skipped = packages.size() - fromRepos.size();
+        if (skipped > 0)
+            notice += QString(" %1 from the AUR stay in the file only.").arg(skipped);
+        setNotice(notice);
+    });
+}
+
+void IsoBuilder::copyInstalledPackages() {
+    listInstalledPackages([this](const QStringList &packages, const QStringList &) {
+        QGuiApplication::clipboard()->setText(packages.join('\n') + '\n');
+        setNotice(QString("Copied %1 installed packages to the clipboard, one per line.").arg(packages.size()));
+    });
 }
 
 void IsoBuilder::dismissMessages() {

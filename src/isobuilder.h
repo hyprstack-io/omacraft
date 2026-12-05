@@ -8,6 +8,7 @@
 #include <QTimer>
 #include <QHash>
 #include <QVariantList>
+#include <functional>
 
 #include "buildconfig.h"
 #include "drives.h"
@@ -39,6 +40,7 @@ class IsoBuilder : public QObject {
     Q_PROPERTY(QVariantList fileSuggestions READ fileSuggestions NOTIFY configChanged)
     Q_PROPERTY(QStringList timezones READ timezones CONSTANT)
     Q_PROPERTY(QStringList keymaps READ keymaps CONSTANT)
+    Q_PROPERTY(QString installedPackagesPath READ installedPackagesPath CONSTANT)
 
     // "This desktop": what the scan of this machine found.
     Q_PROPERTY(bool desktopScanned READ desktopScanned NOTIFY desktopChanged)
@@ -163,6 +165,9 @@ public:
     static QString languageFor(const QString &path, const QString &content = {});
 
     // The ISO's file name in dir that doesn't clobber anything there yet.
+    // text with the packages it lacks appended under a comment; added says how many.
+    static QString withPackagesAdded(const QString &text, const QStringList &packages, int *added = nullptr);
+
     static QString uniqueIsoPath(const QString &dir, const QString &isoName, const QString &date);
 
     // Reads this machine for "This desktop": user, kernel, packages, home.
@@ -185,6 +190,14 @@ public:
     Q_INVOKABLE void removeOverlay(int index);
     Q_INVOKABLE void setOverlayTarget(int index, const QString &target);
     Q_INVOKABLE void clearOverlays();
+
+    // The packages installed on purpose on this machine (pacman -Qqe), one
+    // per line. Export saves them to installed-packages.txt beside the config
+    // and adds the repository ones to the extra packages; copy puts them on
+    // the clipboard. Both report the count, or why they couldn't, as a message.
+    Q_INVOKABLE void exportInstalledPackages();
+    Q_INVOKABLE void copyInstalledPackages();
+    QString installedPackagesPath() const;
 
     Q_INVOKABLE void useHostTimezone();
     Q_INVOKABLE void useHostKeymap();
@@ -241,6 +254,9 @@ private:
     // Runs the root helper (kHelper) through pkexec with these arguments.
     void startPrivileged(const QString &state, const QStringList &arguments);
     void checkPackagesThenBuild();
+    // Lists the packages installed on purpose without blocking, then hands
+    // them on with the ones among them that came from the AUR.
+    void listInstalledPackages(std::function<void(const QStringList &, const QStringList &)> done);
     void runBuild();
     void finishBuild(int exitCode);
     void finishFlash(int exitCode);
