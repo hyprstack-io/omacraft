@@ -7,6 +7,8 @@
 #include <QJsonObject>
 #include <QUrl>
 #include <algorithm>
+#include <pwd.h>
+#include <unistd.h>
 
 #include "filepicker.h"
 #include "plugins.h"
@@ -418,4 +420,11 @@ void LockLogon::setNotice(const QString &message) {
     m_notice = message;
     m_error.clear();
     emit messageChanged();
+}
+
+QString LockLogon::userName() {
+    if (const passwd *account = getpwuid(getuid()); account && account->pw_name)
+        return QString::fromLocal8Bit(account->pw_name);
+    const QString name = qEnvironmentVariable("USER");
+    return name.isEmpty() ? "user" : name;
 }

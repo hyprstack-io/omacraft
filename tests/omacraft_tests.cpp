@@ -2616,6 +2616,8 @@ void OmacraftTests::lockLogonKeepsLooksAndReadsSddm() {
     LockLogon lock(nullptr, nullptr, home.path(), etc.path(), home.filePath("themes"), false);
     QCOMPARE(lock.loginTheme(), QString("omarchy"));
     QCOMPARE(lock.autologinUser(), QString("skll"));
+    // The previews show whoever runs the app, never a name baked in.
+    QCOMPARE(LockLogon::userName(), QString::fromLocal8Bit(qgetenv("USER")));
     QVERIFY(!lock.autologinOverridden());
 
     // Omacraft's overrides sort after every file of Omarchy's, and win.

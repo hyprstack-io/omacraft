@@ -24,6 +24,8 @@ class LockLogon : public QObject {
     Q_PROPERTY(bool canUndoLock READ canUndoLock NOTIFY lookChanged)
     Q_PROPERTY(bool canUndoLogin READ canUndoLogin NOTIFY lookChanged)
     Q_PROPERTY(QVariantMap themeColors READ themeColors NOTIFY systemChanged)
+    // Whose name the previews show: the person using the app.
+    Q_PROPERTY(QString userName READ userName CONSTANT)
     Q_PROPERTY(QString wallpaper READ wallpaper NOTIFY systemChanged)
     Q_PROPERTY(QVariantList folderImages READ folderImages NOTIFY lookChanged)
 
@@ -45,6 +47,7 @@ class LockLogon : public QObject {
     Q_PROPERTY(QString notice READ notice NOTIFY messageChanged)
 
 public:
+    static QString userName();
     static inline const QString kHelper = "/usr/lib/omacraft/omacraft-login";
     static inline const QString kThemeOverride = "zz-omacraft-theme.conf";
     static inline const QString kAutologinOverride = "zz-omacraft-autologin.conf";

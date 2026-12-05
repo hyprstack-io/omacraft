@@ -69,7 +69,7 @@ Item {
                 }
                 theme: lockLogon.themeColors
                 backgroundFile: stage.pictureFile
-                userName: "skll"
+                userName: lockLogon.userName
                 hostName: "omarchy"
                 inputEnabled: false
                 pictureScale: Math.max(0.35, stage.zoom)

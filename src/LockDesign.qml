@@ -187,7 +187,7 @@ RowLayout {
                         settings: Defaults.clean(tile.modelData.values)
                         theme: lockLogon.themeColors
                         backgroundFile: lockLogon.wallpaper
-                        userName: "skll"
+                        userName: lockLogon.userName
                         hostName: "omarchy"
                         inputEnabled: false
                         thumbnail: true
