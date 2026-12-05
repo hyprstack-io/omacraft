@@ -64,9 +64,10 @@ tag that key signed; yay and paru offer to import the key the first time. To
 check by hand:
 
 ```sh
-gpg --recv-keys DCF4FDCECBA1F840BF9C178C38A95C756403AFF6  # or gpg --import keys/pgp/*.asc from the AUR repo
-git verify-tag v0.4.0                                     # in a clone
-gpg --verify omacraft-0.4.0-1-x86_64.pkg.tar.zst.sig      # a package from the releases page
+gpg --keyserver hkps://keyserver.ubuntu.com --recv-keys DCF4FDCECBA1F840BF9C178C38A95C756403AFF6
+# (or gpg --import keys/pgp/*.asc from the AUR repo)
+git verify-tag v0.4.0                               # in a clone
+gpg --verify omacraft-0.4.0-1-x86_64.pkg.tar.zst.sig # a release package
 ```
 
 Then check the machine. This changes nothing, and its output is what a bug
