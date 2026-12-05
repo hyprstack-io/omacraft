@@ -105,6 +105,7 @@ Item {
     }
 
     function apply(item) {
+        activity.working("Applying " + (item.label || item.name || "the theme"));
         page.endPreview(item.label);
         if (mode === "complete" && !followOmarchy) bar.applyTheme(item.id);
         else bar.setWholeStyle(styleOf(item));
@@ -267,7 +268,7 @@ Item {
         standardButtons: Dialog.Save | Dialog.Cancel
         width: 380
         onOpened: { nameField.text = ""; nameField.forceActiveFocus(); }
-        onAccepted: bar.saveTheme(nameField.text)
+        onAccepted: { activity.working("Saving the bar theme"); bar.saveTheme(nameField.text) }
         ColumnLayout {
             anchors.fill: parent
             spacing: 8

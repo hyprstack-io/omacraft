@@ -635,7 +635,7 @@ Item {
                             AccentButton {
                                 text: page.localInfo.installed ? "Reinstall Kasm…" : "Install Kasm…"
                                 visible: !page.localInfo.running
-                                onClicked: hyprvyzr.installLocal()
+                                onClicked: { activity.working("Installing Kasm Workspaces"); hyprvyzr.installLocal() }
                             }
                         }
                     }
@@ -957,7 +957,7 @@ Item {
                                 Button {
                                     text: "Apply the theme…"
                                     focusPolicy: Qt.NoFocus
-                                    onClicked: hyprvyzr.applyTheme(themeRow.modelData.id)
+                                    onClicked: { activity.working("Applying the theme"); hyprvyzr.applyTheme(themeRow.modelData.id) }
                                 }
                             }
                         }

@@ -106,7 +106,7 @@ Item {
     Shortcut { sequence: "Right"; context: Qt.ApplicationShortcut; enabled: page.keys && page.tab === 0; onActivated: page.move(1) }
     Shortcut { sequence: "Up"; context: Qt.ApplicationShortcut; enabled: page.keys && page.tab === 0; onActivated: page.move(-page.columns) }
     Shortcut { sequence: "Down"; context: Qt.ApplicationShortcut; enabled: page.keys && page.tab === 0; onActivated: page.move(page.columns) }
-    Shortcut { sequences: ["Space", "Return", "Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys && (page.tab === 0 || page.tab === 3); onActivated: animations.apply(page.selectedPreset.id) }
+    Shortcut { sequences: ["Space", "Return", "Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys && (page.tab === 0 || page.tab === 3); onActivated: { activity.working("Applying the transition"); animations.apply(page.selectedPreset.id) } }
     Shortcut { sequence: "T"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: animations.toggle() }
     Shortcut { sequences: ["+", "="]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: animations.setSpeed(animations.speed + 0.25) }
     Shortcut { sequence: "-"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: animations.setSpeed(animations.speed - 0.25) }
@@ -561,7 +561,7 @@ Item {
                             AccentButton {
                                 text: "Apply"
                                 enabled: page.selectedPreset.id !== animations.preset && !animations.busy
-                                onClicked: animations.apply(page.selectedPreset.id)
+                                onClicked: { activity.working("Applying the transition"); animations.apply(page.selectedPreset.id) }
                             }
                             KeyCap { text: "Space" }
                         }

@@ -554,7 +554,7 @@ Item {
                             objectName: "storeInstallPage"
                             text: "Install this page"
                             enabled: store.items.length > 0 && !gnomeLook.working
-                            onClicked: gnomeLook.installPage(page.tab)
+                            onClicked: { activity.working("Installing from gnome-look"); gnomeLook.installPage(page.tab) }
                         }
                     }
                     Label {
@@ -702,7 +702,7 @@ Item {
                                                 enabled: !item.inUse
                                                 flat: true
                                                 focusPolicy: Qt.NoFocus
-                                                onClicked: page.tab === "icons" ? cursorIcons.useIcons(item.installed[0]) : cursorIcons.useCursor(item.installed[0])
+                                                onClicked: { activity.working("Applying the theme"); page.tab === "icons" ? cursorIcons.useIcons(item.installed[0]) : cursorIcons.useCursor(item.installed[0]) }
                                                 ToolTip.visible: hovered && item.installed.length > 1
                                                 ToolTip.text: "Installed: " + item.installed.join(", ")
                                             }
@@ -710,7 +710,7 @@ Item {
                                                 visible: item.installed.length === 0 && item.files.length > 0
                                                 text: "Install"
                                                 enabled: !gnomeLook.working
-                                                onClicked: gnomeLook.install(page.tab, item.modelData.id, item.fileIndex)
+                                                onClicked: { activity.working("Installing from gnome-look"); gnomeLook.install(page.tab, item.modelData.id, item.fileIndex) }
                                             }
                                         }
                                     }
@@ -935,7 +935,7 @@ Item {
                                 text: "Omarchy defaults"
                                 flat: true
                                 focusPolicy: Qt.NoFocus
-                                onClicked: cursorIcons.restoreDefaults()
+                                onClicked: { activity.working("Restoring the defaults"); cursorIcons.restoreDefaults() }
                             }
                         }
                     }

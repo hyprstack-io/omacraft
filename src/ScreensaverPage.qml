@@ -140,7 +140,7 @@ Item {
     Shortcut { sequence: "Down"; context: Qt.ApplicationShortcut; enabled: page.keys && (page.keysFree || search.activeFocus) && page.listing; onActivated: page.browse(1) }
     Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+P"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.playing ? page.stop() : page.play("") }
-    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: saver.apply() }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: { activity.working("Applying the screensaver"); saver.apply() } }
     Shortcut { sequence: "Ctrl+T"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: saver.tryIt() }
     Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: page.letters; onActivated: saver.undo() }
     Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; context: Qt.ApplicationShortcut; enabled: page.letters; onActivated: saver.redo() }
@@ -674,7 +674,7 @@ Item {
                             focusPolicy: Qt.NoFocus
                             ToolTip.visible: hovered
                             ToolTip.text: "The screensaver text from before Screensaver first changed it"
-                            onClicked: saver.restoreBackup()
+                            onClicked: { activity.working("Restoring the screensaver"); saver.restoreBackup() }
                         }
                         Button {
                             visible: saver.hook === "ours" || saver.hook === "outdated"
@@ -684,13 +684,13 @@ Item {
                             focusPolicy: Qt.NoFocus
                             ToolTip.visible: hovered
                             ToolTip.text: saver.hook === "outdated" ? "A newer hook came with this OmaCraft" : "Back to Omarchy's screensaver script, untouched"
-                            onClicked: saver.hook === "outdated" ? saver.installHook() : saver.removeHook()
+                            onClicked: { activity.working("Updating the screensaver hook"); saver.hook === "outdated" ? saver.installHook() : saver.removeHook() }
                         }
-                        Button { text: "Apply and try"; flat: true; focusPolicy: Qt.NoFocus; enabled: !saver.busy; onClicked: saver.tryIt() }
+                        Button { text: "Apply and try"; flat: true; focusPolicy: Qt.NoFocus; enabled: !saver.busy; onClicked: { activity.working("Applying the screensaver"); saver.tryIt() } }
                         AccentButton {
                             text: "Apply to screensaver"
                             enabled: !saver.busy
-                            onClicked: saver.apply()
+                            onClicked: { activity.working("Applying the screensaver"); saver.apply() }
                         }
                         KeyCap { text: "Ctrl ⏎"; visible: keepRow.width > 560 }
                     }

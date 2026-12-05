@@ -47,7 +47,7 @@ Item {
     Shortcut { sequence: "G"; enabled: page.active && page.keysFree; onActivated: page.tab = "login" }
     Shortcut { sequence: "P"; enabled: page.active && page.keysFree && page.tab !== "idle"; onActivated: (page.tab === "login" ? loginTab : lockTab).play() }
     Shortcut { sequence: "Ctrl+Z"; enabled: page.active && page.tab !== "idle"; onActivated: lockLogon.undo(page.target) }
-    Shortcut { sequence: "Ctrl+Return"; enabled: page.active && page.tab === "login" && !lockLogon.busy; onActivated: lockLogon.applyLogin() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: page.active && page.tab === "login" && !lockLogon.busy; onActivated: { activity.working("Applying the login screen"); lockLogon.applyLogin() } }
 
     // A time, with a word to turn it off.
     component TimeRow: RowLayout {
@@ -154,7 +154,7 @@ Item {
                         objectName: "useOurLock"
                         enabled: !plugins.busy
                         text: plugins.busy ? "Switching…" : page.ours ? "Put back the previous lock" : "Use this lock"
-                        onClicked: lockLogon.useOurLock(!page.ours)
+                        onClicked: { activity.working("Switching the lock"); lockLogon.useOurLock(!page.ours) }
                     }
                 }
             }
@@ -343,13 +343,13 @@ Item {
                             flat: true
                             focusPolicy: Qt.NoFocus
                             enabled: !lockLogon.busy
-                            onClicked: lockLogon.useLoginTheme(lockLogon.loginTheme !== "omacraft")
+                            onClicked: { activity.working("Switching the login theme"); lockLogon.useLoginTheme(lockLogon.loginTheme !== "omacraft") }
                         }
                         AccentButton {
                             objectName: "applyLogin"
                             enabled: !lockLogon.busy && !lockLogon.loginApplied && lockLogon.helperInstalled
                             text: lockLogon.busy ? "Waiting…" : lockLogon.loginApplied ? "Applied" : "Apply  (Ctrl Enter)"
-                            onClicked: lockLogon.applyLogin()
+                            onClicked: { activity.working("Applying the login screen"); lockLogon.applyLogin() }
                         }
                     }
                 }

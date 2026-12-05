@@ -107,6 +107,7 @@ private slots:
     void marketPageOpensACard();
     void popupCardTakesEveryEffect();
     void aboutShowsCreditsAndTheRealLicence();
+    void preloaderPopsUpWaitsAndGoes();
     void lockSwapNeverLeavesTheShellWithoutALock();
     void lockSwapFallsBackToOmarchysLock();
     void lockSettingsSurviveAnything();

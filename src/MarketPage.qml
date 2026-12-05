@@ -84,14 +84,14 @@ Item {
                              : "This one has not been verified by the marketplace.")
             + "\n\n" + item.repo + "\n\nOnly install what you trust.",
             enable ? "Install and enable" : "Install",
-            () => market.installPlugin(item.id, enable));
+            () => { activity.working("Installing " + item.name); market.installPlugin(item.id, enable); });
     }
     function askInstallTheme(item) {
         ask("Install " + item.name + "?",
             "This clones " + item.repo + " into ~/.config/omarchy/themes/" + item.folder
             + " and applies it straight away, as omarchy theme install does. Themes can include scripts and config, so install what you trust.",
             "Install and apply",
-            () => market.installTheme(item.folder));
+            () => { activity.working("Installing " + item.name); market.installTheme(item.folder); });
     }
 
     readonly property bool keys: active && keysFree && !confirm.visible
@@ -549,7 +549,7 @@ Item {
                                 visible: !page.isPlugins && sheet.state === "installed"
                                 enabled: market.working === ""
                                 text: sheet.working ? "Working…" : "Apply"
-                                onClicked: market.applyTheme(sheet.item.folder)
+                                onClicked: { activity.working("Applying the theme"); market.applyTheme(sheet.item.folder) }
                             }
                             SheetButton {
                                 visible: !page.isPlugins && (sheet.state === "installed" || sheet.state === "current")

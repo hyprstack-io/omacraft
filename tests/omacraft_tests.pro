@@ -6,7 +6,7 @@ TEMPLATE = app
 INCLUDEPATH += ../src
 
 HEADERS += \
-    omacraft_tests.h \
+    omacraft_tests.h ../src/activity.h \
     ../src/agentdock.h ../src/animations.h ../src/introreel.h ../src/asciiview.h ../src/bar.h ../src/bootsplash.h ../src/buildconfig.h ../src/drives.h \
     ../src/filepicker.h ../src/hyprcraft.h ../src/isobuilder.h ../src/launcher.h ../src/locklogon.h ../src/cursoricons.h ../src/gnomelook.h ../src/marketplace.h ../src/burn.h ../src/omascii.h ../src/plugins.h \
     ../src/proc.h ../src/replica.h ../src/rofioma.h ../src/syntaxhighlighter.h ../src/theme.h ../src/themesync.h ../src/wallpaper.h ../src/wallpicker.h ../src/folders.h \

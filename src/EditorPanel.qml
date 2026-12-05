@@ -129,13 +129,13 @@ Rectangle {
             editor.forceActiveFocus();
     }
 
-    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; enabled: panel.visible && panel.currentPath !== ""; onActivated: panel.save() }
+    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; enabled: panel.visible && panel.currentPath !== ""; onActivated: { activity.working("Saving"); panel.save() } }
     Shortcut { sequence: "Ctrl+P"; context: Qt.ApplicationShortcut; enabled: panel.visible && !panel.confirmVisible; onActivated: pathField.forceActiveFocus() }
     Shortcut {
         sequences: ["Return", "Enter"]
         context: Qt.ApplicationShortcut
         enabled: panel.visible && panel.confirmVisible
-        onActivated: panel.proceed(true)
+        onActivated: { activity.working("Saving"); panel.proceed(true) }
     }
 
     MouseArea { anchors.fill: parent; onClicked: panel.requestClose() }
@@ -342,7 +342,7 @@ Rectangle {
                         focusPolicy: Qt.NoFocus
                         Material.background: panel.accent
                         Material.foreground: panel.accentForeground
-                        onClicked: panel.save()
+                        onClicked: { activity.working("Saving"); panel.save() }
                     }
                     KeyCap { text: "Ctrl S" }
                 }
@@ -510,7 +510,7 @@ Rectangle {
                             focusPolicy: Qt.NoFocus
                             Material.background: panel.accent
                             Material.foreground: panel.accentForeground
-                            onClicked: panel.proceed(true)
+                            onClicked: { activity.working("Saving"); panel.proceed(true) }
                         }
                         KeyCap { text: "Enter" }
                     }

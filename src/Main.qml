@@ -91,6 +91,14 @@ ApplicationWindow {
 
     // Each page as it loads, so bindings on the current page update.
     property var pageItems: []
+    // Whether the window has opened its first page yet (the launch preloader).
+    property bool launched: false
+
+    // The preloader over the window, for a page or anything applied or saved.
+    // Pages call it from their Apply and Save buttons: win.preload("Applying the bar").
+    function preload(label, minimumMs, ready) {
+        preloader.run(label, minimumMs || 650, ready);
+    }
     readonly property var page: pageItems[current] || null
     // Letter shortcuts stand down while a text field (or the web view) has
     // the keyboard, or a dialog is up.
@@ -101,6 +109,14 @@ ApplicationWindow {
 
     function show(index) {
         if (index < 0 || index >= pages.length) return;
+        // At launch, and whenever a different page opens: the preloader
+        // waits for the page to finish loading, or a moment if it already has.
+        if (!launched || index !== current) {
+            const firstTime = !launched;
+            preloader.run(firstTime ? "Starting OmaCraft" : "Opening " + pages[index].name,
+                          firstTime ? 1300 : 480, () => win.pageItems[index] !== undefined);
+            launched = true;
+        }
         current = index;
         // A new object, so bindings on visited see the change.
         const seen = Object.assign({}, visited);
@@ -535,6 +551,19 @@ ApplicationWindow {
         action: "Quit"
         onAccepted: { win.quitConfirmVisible = false; win.quitting = true; iso.cancelAndQuit(); }
         onRejected: win.quitConfirmVisible = false
+    }
+
+    // Anything a page applies or saves shows the preloader too.
+    Connections {
+        target: typeof activity === "undefined" ? null : activity
+        function onStarted(label) { preloader.run(label, 650); }
+    }
+
+    Preloader {
+        id: preloader
+        z: 55
+        // Off in screenshots and tests, which have no one to watch it.
+        allowed: typeof preloaderOn === "undefined" ? false : preloaderOn
     }
 
     AboutDialog {

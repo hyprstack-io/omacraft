@@ -203,7 +203,7 @@ RowLayout {
                     elide: Text.ElideRight
                 }
                 HoverHandler { id: tileHover; cursorShape: Qt.PointingHandCursor }
-                TapHandler { onTapped: lockLogon.replace(design.target, tile.modelData.values) }
+                TapHandler { onTapped: { activity.working("Applying the look"); lockLogon.replace(design.target, tile.modelData.values) } }
                 ToolTip.visible: tileHover.hovered
                 ToolTip.delay: 400
                 ToolTip.text: tile.modelData.note
@@ -437,7 +437,7 @@ RowLayout {
                     text: "Reset"
                     flat: true
                     focusPolicy: Qt.NoFocus
-                    onClicked: lockLogon.replace(design.target, {})
+                    onClicked: { activity.working("Resetting the look"); lockLogon.replace(design.target, {}) }
                 }
             }
         }

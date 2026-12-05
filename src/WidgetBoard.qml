@@ -270,7 +270,7 @@ ColumnLayout {
                         glyph: item.modelData.installed ? "\u{f012c}" : "\u{f01da}"
                         enabled: !item.modelData.installed
                         hint: item.modelData.installed ? "" : "Install"
-                        onClicked: rofioma.installWidget(item.modelData.id)
+                        onClicked: { activity.working("Adding the widget"); rofioma.installWidget(item.modelData.id) }
                     }
                 }
             }
@@ -319,7 +319,7 @@ ColumnLayout {
                 }
             }
         }
-        Button { text: "Install pack"; flat: true; focusPolicy: Qt.NoFocus; enabled: packPath.text !== ""; onClicked: board.readPack(packPath.text) }
+        Button { text: "Install pack"; flat: true; focusPolicy: Qt.NoFocus; enabled: packPath.text !== ""; onClicked: { activity.working("Installing the pack"); board.readPack(packPath.text) } }
         Button { text: "Make one"; flat: true; focusPolicy: Qt.NoFocus; onClicked: maker.open() }
     }
     Label {

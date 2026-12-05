@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "activity.h"
 #include "agentdock.h"
 #include "animations.h"
 #include "asciiview.h"
@@ -2310,9 +2311,12 @@ namespace {
 // Puts QML in a real window with OmaCraft's backends, for tests that press the
 // mouse. OMACRAFT_TEST_SHOTS=dir also saves what each one looks like.
 struct Harness {
+    // Pages' Apply and Save buttons report to it; nothing listens in a test.
+    Activity activity;
     QQmlApplicationEngine engine;
     QQuickWindow *window = nullptr;
     void load(const QByteArray &body, QSize size) {
+        engine.rootContext()->setContextProperty("activity", &activity);
         const QByteArray qml = "import QtQuick\nimport QtQuick.Controls\nApplicationWindow { visible: true; width: "
             + QByteArray::number(size.width()) + "; height: " + QByteArray::number(size.height()) + "; " + body + " }";
         engine.loadData(qml, QUrl("qrc:/Harness.qml"));
@@ -2780,7 +2784,65 @@ void OmacraftTests::lockPageDragsTheBlockAndPicksLooks() {
     QVERIFY(looks);
     QTest::mouseClick(h.window, Qt::LeftButton, {}, looks->mapToScene({260, 50}).toPoint());
     QTRY_COMPARE(lock.lockLook().value("bgMode").toString(), QString("solid"));
+    // Applying a ready-made look asks the window for its preloader.
+    QVERIFY(h.activity.count() > 0);
     h.shot("lock-logon");
+}
+
+void OmacraftTests::preloaderPopsUpWaitsAndGoes() {
+    for (const bool dark : {true, false}) {
+        // A theme of either kind, and a stand-in page under the preloader.
+        QTemporaryDir current;
+        writeFile(current.filePath("theme/colors.toml"),
+                  dark ? "mode = \"dark\"\naccent = \"#ef7e7c\"\nbackground = \"#0a0c0f\"\nforeground = \"#dfe1e4\"\n"
+                       : "mode = \"light\"\naccent = \"#3b6fd4\"\nbackground = \"#f4f1ea\"\nforeground = \"#2a2b30\"\n");
+        Theme theme(current.path());
+        Harness h;
+        h.engine.rootContext()->setContextProperty("theme", &theme);
+        h.load(R"(
+            color: theme.window
+            property bool gate: false
+            function go() { pre.run("Opening Main Bar", 300, () => gate) }
+            Column {
+                anchors.fill: parent; anchors.margins: 40; spacing: 14
+                Repeater { model: 8; Rectangle { width: 640 - index * 40; height: 22; radius: 6; color: theme.card } }
+            }
+            Preloader { id: pre; objectName: "pre"; anchors.fill: parent }
+        )", {1000, 700});
+        if (QTest::currentTestFailed()) return;
+        QQuickItem *pre = h.named("pre");
+        QVERIFY(pre);
+        QObject *root = h.engine.rootObjects().first();
+        QVERIFY(!pre->isVisible());
+
+        // Up at once, the bar moving, held short of the end while not ready.
+        QMetaObject::invokeMethod(root, "go");
+        QCOMPARE(pre->property("phase").toString(), QString("in"));
+        QVERIFY(pre->isVisible());
+        QTest::qWait(260);
+        h.shot(dark ? "preloader-dark" : "preloader-light");
+        QTest::qWait(400);
+        QCOMPARE(pre->property("phase").toString(), QString("in"));
+        QVERIFY(pre->property("progress").toDouble() <= 0.9 + 1e-6);
+        QVERIFY(pre->property("progress").toDouble() > 0.5);
+        // Ready: it finishes and goes.
+        root->setProperty("gate", true);
+        QTRY_COMPARE(pre->property("phase").toString(), QString(""));
+        QCOMPARE(pre->property("progress").toDouble(), 1.0);
+        QVERIFY(!pre->isVisible());
+
+        // Switched off, it never shows.
+        pre->setProperty("allowed", false);
+        QMetaObject::invokeMethod(root, "go");
+        QCOMPARE(pre->property("phase").toString(), QString(""));
+        pre->setProperty("allowed", true);
+
+        // Never stuck: something that never gets ready gives up after maxMs.
+        root->setProperty("gate", false);
+        pre->setProperty("maxMs", 500);
+        QMetaObject::invokeMethod(root, "go");
+        QTRY_COMPARE_WITH_TIMEOUT(pre->property("phase").toString(), QString(""), 2000);
+    }
 }
 
 void OmacraftTests::aboutShowsCreditsAndTheRealLicence() {

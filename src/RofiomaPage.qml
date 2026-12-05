@@ -374,7 +374,7 @@ Item {
                     text: "Not installed: " + rofioma.missing.map(m => m.program).join(", ")
                           + ". The popups need rofi and jq, the pickers wl-copy and wtype, and Notifications needs swaync."
                 }
-                Button { text: "Install"; flat: true; focusPolicy: Qt.NoFocus; onClicked: rofioma.installMissing() }
+                Button { text: "Install"; flat: true; focusPolicy: Qt.NoFocus; onClicked: { activity.working("Installing what ROFIoma needs"); rofioma.installMissing() } }
                 Button { text: "Check again"; flat: true; focusPolicy: Qt.NoFocus; onClicked: rofioma.reload() }
             }
         }
@@ -417,7 +417,7 @@ Item {
                     text: overlayCard.installed ? "Enable" : "Install"
                     enabled: !plugins.busy
                     focusPolicy: Qt.NoFocus
-                    onClicked: overlayCard.installed ? plugins.setEnabled("omacraft.rofioma", true) : plugins.install("omacraft.rofioma")
+                    onClicked: { activity.working("Installing ROFIoma"); overlayCard.installed ? plugins.setEnabled("omacraft.rofioma", true) : plugins.install("omacraft.rofioma") }
                 }
             }
         }

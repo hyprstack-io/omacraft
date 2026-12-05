@@ -3,6 +3,8 @@
         <file alias="Main.qml">Main.qml</file>
         <file alias="AppLogo.qml">AppLogo.qml</file>
         <file alias="AboutDialog.qml">AboutDialog.qml</file>
+        <file alias="Preloader.qml">Preloader.qml</file>
+        <file alias="oma-cube.png">oma-cube.png</file>
         <file alias="logo-light.png">logo-light.png</file>
         <file alias="logo-dark.png">logo-dark.png</file>
         <file alias="about/LICENSE">../LICENSE</file>

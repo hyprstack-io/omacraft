@@ -107,7 +107,7 @@ Item {
     Shortcut { sequence: "W"; context: Qt.ApplicationShortcut; enabled: win.keysFreeHere && !win.typing && iso.profile === "replica"; onActivated: iso.replicaSecrets = !iso.replicaSecrets }
     Shortcut { sequence: "D"; context: Qt.ApplicationShortcut; enabled: win.keysFreeHere && !win.typing; onActivated: iso.chooseOutput() }
     Shortcut { sequence: "F"; context: Qt.ApplicationShortcut; enabled: win.keysFreeHere && !win.typing && !iso.busy; onActivated: win.flashVisible = true }
-    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: win.keysFreeHere && !win.typing && iso.archisoMissing && !iso.busy; onActivated: iso.installArchiso() }
+    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: win.keysFreeHere && !win.typing && iso.archisoMissing && !iso.busy; onActivated: { activity.working("Installing archiso"); iso.installArchiso() } }
 
     Connections {
         target: iso
@@ -168,7 +168,7 @@ Item {
                     enabled: !iso.busy
                     Material.background: win.accent
                     Material.foreground: win.accentForeground
-                    onClicked: iso.installArchiso()
+                    onClicked: { activity.working("Installing archiso"); iso.installArchiso() }
                 }
                 KeyCap { visible: iso.archisoMissing && iso.error === "" && iso.notice === ""; text: "I" }
                 KeyCap { visible: iso.error !== "" || iso.notice !== ""; text: "Esc" }

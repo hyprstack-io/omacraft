@@ -319,7 +319,7 @@ Item {
                     text: !pickerCard.installed ? "Install" : "Enable"
                     enabled: !plugins.busy
                     focusPolicy: Qt.NoFocus
-                    onClicked: pickerCard.installed ? plugins.setEnabled("omacraft.wallpicker", true) : plugins.install("omacraft.wallpicker")
+                    onClicked: { activity.working("Installing the wallpaper picker"); pickerCard.installed ? plugins.setEnabled("omacraft.wallpicker", true) : plugins.install("omacraft.wallpicker") }
                 }
                 TextField {
                     id: pickerKey
@@ -547,7 +547,7 @@ Item {
                             placeholderText: page.cfg.apiKey === "set" ? "Saved. Paste a new one to replace it" : "Optional: for NSFW and your own collections (wallhaven.cc › Settings › Account)"
                             onAccepted: { if (text.trim() !== "") { wallpaper.setOption("apiKey", text.trim()); text = ""; } }
                         }
-                        Button { text: "Save key"; flat: true; focusPolicy: Qt.NoFocus; enabled: apiKey.text.trim() !== ""; onClicked: apiKey.accepted() }
+                        Button { text: "Save key"; flat: true; focusPolicy: Qt.NoFocus; enabled: apiKey.text.trim() !== ""; onClicked: { activity.working("Saving the key"); apiKey.accepted() } }
                     }
                 }
             }

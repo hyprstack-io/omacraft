@@ -10,6 +10,7 @@ DEFINES += OMACRAFT_VERSION=\\\"$$VERSION\\\"
 
 HEADERS += \
     src/omadamn/screen.h src/omadamn/scan.h src/omadamn/view.h src/omadamn/dashboard.h src/omadamn/opener.h \
+    src/activity.h \
     src/agentdock.h \
     src/animations.h \
     src/introreel.h \

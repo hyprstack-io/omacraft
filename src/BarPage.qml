@@ -240,7 +240,7 @@ Item {
                 }
                 AccentButton {
                     text: "Use omabar16"
-                    onClicked: bar.useAsBar()
+                    onClicked: { activity.working("Switching to omabar16"); bar.useAsBar() }
                 }
             }
         }

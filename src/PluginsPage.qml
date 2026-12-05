@@ -78,7 +78,7 @@ Item {
     Shortcut { sequence: "Up"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.step(-page.columns) }
     Shortcut { sequence: "Down"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.step(page.columns) }
     Shortcut { sequence: "Space"; context: Qt.ApplicationShortcut; enabled: page.keys && !plugins.busy && page.current.installed === true; onActivated: page.toggle(page.current) }
-    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: page.keys && !plugins.busy && page.current.canInstall === true; onActivated: plugins.install(page.current.id) }
+    Shortcut { sequence: "I"; context: Qt.ApplicationShortcut; enabled: page.keys && !plugins.busy && page.current.canInstall === true; onActivated: { activity.working("Installing the plugin"); plugins.install(page.current.id) } }
     Shortcut { sequences: ["Delete", "X"]; context: Qt.ApplicationShortcut; enabled: page.keys && !plugins.busy && page.current.installed === true; onActivated: page.askRemove(page.current.id) }
     Shortcut { sequence: "B"; context: Qt.ApplicationShortcut; enabled: page.keys && !plugins.busy && page.onBar.length > 0; onActivated: plugins.takeIconsOffBar() }
     Shortcut { sequences: ["Return", "Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.openPage(page.current.page) }
@@ -491,7 +491,7 @@ Item {
                                     visible: !inspector.p.installed
                                     enabled: inspector.p.canInstall === true && !plugins.busy
                                     text: "Install"
-                                    onClicked: plugins.install(inspector.p.id)
+                                    onClicked: { activity.working("Installing the plugin"); plugins.install(inspector.p.id) }
                                 }
                                 Item { Layout.fillWidth: true }
                                 Button {

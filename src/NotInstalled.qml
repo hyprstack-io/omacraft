@@ -41,7 +41,7 @@ Card {
             visible: card.info.canInstall === true
             enabled: !plugins.busy
             text: "Install " + (card.info.name || card.pluginId)
-            onClicked: plugins.install(card.pluginId)
+            onClicked: { activity.working("Installing the plugin"); plugins.install(card.pluginId) }
         }
     }
 }

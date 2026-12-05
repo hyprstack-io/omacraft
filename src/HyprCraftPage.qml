@@ -87,7 +87,7 @@ Item {
                     wrapMode: Text.WordWrap
                 }
                 Button { text: "Not now"; flat: true; focusPolicy: Qt.NoFocus; onClicked: hyprcraft.dismissBundle() }
-                AccentButton { text: "Install"; onClicked: hyprcraft.installBundle() }
+                AccentButton { text: "Install"; onClicked: { activity.working("Installing the dotfiles"); hyprcraft.installBundle() } }
             }
         }
 

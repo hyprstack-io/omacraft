@@ -121,7 +121,7 @@ Rectangle {
     TapHandler {
         acceptedButtons: Qt.LeftButton
         enabled: !tile.missing
-        onTapped: wallpaper.apply(tile.target, true)
+        onTapped: { activity.working("Setting the wallpaper"); wallpaper.apply(tile.target, true) }
     }
     TapHandler {
         acceptedButtons: Qt.RightButton
@@ -130,8 +130,8 @@ Rectangle {
 
     Menu {
         id: menu
-        MenuItem { text: "Set with its colours"; enabled: !tile.missing && !wallpaper.applying; onTriggered: wallpaper.apply(tile.target, true) }
-        MenuItem { text: "Set, keep the current colours"; enabled: !tile.missing && !wallpaper.applying; onTriggered: wallpaper.apply(tile.target, false) }
+        MenuItem { text: "Set with its colours"; enabled: !tile.missing && !wallpaper.applying; onTriggered: { activity.working("Setting the wallpaper"); wallpaper.apply(tile.target, true) } }
+        MenuItem { text: "Set, keep the current colours"; enabled: !tile.missing && !wallpaper.applying; onTriggered: { activity.working("Setting the wallpaper"); wallpaper.apply(tile.target, false) } }
         MenuSeparator {}
         MenuItem { text: tile.favorite ? "Remove from favourites" : "Add to favourites"; onTriggered: wallpaper.toggleFavorite(tile.target, tile.meta) }
         MenuItem { text: "Open on Wallhaven"; visible: tile.url !== ""; height: visible ? implicitHeight : 0; onTriggered: wallpaper.openUrl(tile.url) }

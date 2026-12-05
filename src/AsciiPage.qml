@@ -129,8 +129,8 @@ Item {
     Shortcut { sequence: "Down"; context: Qt.ApplicationShortcut; enabled: page.keys && (page.keysFree || search.activeFocus) && page.source !== "saved" && page.source !== "image"; onActivated: page.browse(1) }
     Shortcut { sequence: "Ctrl+F"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: search.forceActiveFocus() }
     Shortcut { sequence: "Ctrl+P"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: page.playing ? page.stop() : page.play("") }
-    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: omascii.saveToLibrary(saveName.text || saveName.placeholderText) }
-    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: omascii.applyToBoot() }
+    Shortcut { sequence: "Ctrl+S"; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: { activity.working("Saving to the library"); omascii.saveToLibrary(saveName.text || saveName.placeholderText) } }
+    Shortcut { sequences: ["Ctrl+Return", "Ctrl+Enter"]; context: Qt.ApplicationShortcut; enabled: page.keys; onActivated: { activity.working("Applying to the boot screen"); omascii.applyToBoot() } }
     Shortcut { sequence: "Ctrl+Z"; context: Qt.ApplicationShortcut; enabled: page.letters; onActivated: omascii.undo() }
     Shortcut { sequences: ["Ctrl+Shift+Z", "Ctrl+Y"]; context: Qt.ApplicationShortcut; enabled: page.letters; onActivated: omascii.redo() }
 
@@ -799,12 +799,12 @@ Item {
                             Layout.minimumWidth: 120
                             placeholderText: (page.c.source === "image" ? page.home(page.c.image).split("/").pop() : (page.c.font || "")) + " · " + (page.c.text || "")
                         }
-                        Button { text: "★ Save"; flat: true; focusPolicy: Qt.NoFocus; onClicked: { omascii.saveToLibrary(saveName.text || saveName.placeholderText); saveName.text = ""; } }
+                        Button { text: "★ Save"; flat: true; focusPolicy: Qt.NoFocus; onClicked: { activity.working("Saving to the library"); omascii.saveToLibrary(saveName.text || saveName.placeholderText); saveName.text = ""; } }
                         Button { text: "Export GIF"; flat: true; focusPolicy: Qt.NoFocus; onClicked: omascii.exportGif() }
-                        Button { text: "Undo boot change"; flat: true; focusPolicy: Qt.NoFocus; onClicked: omascii.restoreBoot() }
+                        Button { text: "Undo boot change"; flat: true; focusPolicy: Qt.NoFocus; onClicked: { activity.working("Undoing the boot change"); omascii.restoreBoot() } }
                         AccentButton {
                             text: "Apply to boot"
-                            onClicked: omascii.applyToBoot()
+                            onClicked: { activity.working("Applying to the boot screen"); omascii.applyToBoot() }
                         }
                         KeyCap { text: "Ctrl ⏎" }
                     }

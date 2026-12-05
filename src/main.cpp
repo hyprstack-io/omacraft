@@ -23,6 +23,7 @@
 #include <QtWebEngineQuick/qquickwebengineprofile.h>
 #include <QtWebEngineQuick/qtwebenginequickglobal.h>
 
+#include "activity.h"
 #include "agentdock.h"
 #include "omadamn/dashboard.h"
 #include "omadamn/opener.h"
@@ -426,6 +427,7 @@ int main(int argc, char *argv[]) {
 
     // Outlives the engine, which reads it.
     Omadamn::Launcher omadamnLauncher;
+    Activity activity;
     QQmlApplicationEngine engine;
     engine.setNetworkAccessManagerFactory(&market.imageCache());
     engine.addImageProvider("icon", new IconProvider);
@@ -459,6 +461,12 @@ int main(int argc, char *argv[]) {
     context->setContextProperty("gnomeLook", &gnomeLook);
     context->setContextProperty("edgeTab", &edgeTab);
     context->setContextProperty("omadamn", &omadamnLauncher);
+    context->setContextProperty("activity", &activity);
+    // The preloader: off for screenshots and with OMACRAFT_NO_PRELOADER, and
+    // OMACRAFT_PRELOADER=1 turns it on even for a screenshot (to see it).
+    context->setContextProperty("preloaderOn", qEnvironmentVariable("OMACRAFT_PRELOADER") == "1"
+                                                   || (qEnvironmentVariable("OMACRAFT_SCREENSHOT").isEmpty()
+                                                       && !qEnvironmentVariableIsSet("OMACRAFT_NO_PRELOADER")));
     // About Us shows the licence and notices as they're shipped.
     const auto builtIn = [](const QString &path) {
         QFile file(path);

@@ -925,7 +925,7 @@ Item {
                                 AccentButton {
                                     text: "Save agent"
                                     enabled: agentId.text.trim() !== "" && agentCommand.text.trim() !== ""
-                                    onClicked: {
+                                    onClicked: { activity.working("Saving the agent");
                                         dock.saveAgent(page.editing, { id: agentId.text, name: agentName.text, command: agentCommand.text,
                                                                        icon: agentIcon.text, install: agentInstall.text, cwd: agentCwd.text });
                                         page.editing = -2;
