@@ -68,7 +68,8 @@ package)
   work=$(mktemp -d)
   trap 'rm -rf "$work"' EXIT
   cp -r "$aur/." "$work/"
-  (cd "$work" && PKGDEST="$ROOT/dist" GPGKEY="$key" makepkg -f --sign)
+  # PACKAGER names who built the release package, in pacman -Qi.
+  (cd "$work" && PKGDEST="$ROOT/dist" GPGKEY="$key" PACKAGER="HyprStack.io <159516417+hyprstack-io@users.noreply.github.com>" makepkg -f --sign)
   ls -l "$ROOT/dist/"omacraft-"$version"-*.pkg.tar.zst*
   echo "Attach the package and its .sig to the GitHub release of $tag."
   ;;
