@@ -60,6 +60,9 @@ private slots:
     void hyprvyzrKeysRoundTrip();
     void hyprvyzrBindsAndRefusesClashes();
     void hyprvyzrPutsItsFolderOnTheBarInPlace();
+    void rektifyHostGivesTheViewItsOwnContext();
+    void rektifyHostStaysEmptyWithoutThePackage();
+    void rektifyCopiesMatchRektify();
     void kasmViewReadsAPrivateSpecOnce();
     void kasmViewRefusesASharedSpec();
     void burnWritesInPlaceAndKeepsOtherKeys();

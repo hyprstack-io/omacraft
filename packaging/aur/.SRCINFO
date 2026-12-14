@@ -58,6 +58,7 @@ pkgbase = omacraft
 	optdepends = swaync: notifications styled in ROFIoma
 	optdepends = python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window
 	optdepends = alienflare: the keyboard lights on Alienware laptops
+	optdepends = rektify: the REKTify page (its administrator helper, checks and link scanner)
 	options = !debug
 	source = omacraft::git+https://github.com/hyprstack-io/omacraft.git#tag=v0.4.0?signed
 	validpgpkeys = DCF4FDCECBA1F840BF9C178C38A95C756403AFF6

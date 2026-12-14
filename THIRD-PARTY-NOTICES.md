@@ -12,6 +12,7 @@ copied, and the project is credited because OmaCraft owes it the idea.
 | Work | Author | Licence | What OmaCraft uses | Where |
 | --- | --- | --- | --- | --- |
 | [Omacut](https://github.com/omacom/omacut) | David Heinemeier Hansson | MIT | The theme watcher, the portal file picker and its interface, adapted | `src/theme.cpp`, `src/palette.cpp`, `src/portalfilepicker.*`, `src/filepicker.h` |
+| REKTify 2 | apxlnx | GPL-3.0-or-later; the copies in OmaCraft also licensed MIT by their author | REKTify's whole window and its unprivileged backend, for the REKTify page, copied by `bin/sync-rektify` (its theme watcher is Omacut's, above). The rektify package's root helper, checks and link scanner are not included; OmaCraft runs them as separate programs | `src/rektify/` (see its `LICENSE.md`); the beetle-R mark in `plugins/rektify/BarWidget.qml` |
 | [Omarchy](https://github.com/omacom/omarchy) | David Heinemeier Hansson | MIT | The Plymouth boot theme the HyprStack boot animation and omascii's boot script and dialogue assets are adapted from; the plugin, bar and theme interfaces every plugin follows | `plymouth/hyprstack-boot`, `plugins/omascii/assets` |
 | [Omarchy](https://github.com/omacom/omarchy) lock screen | David Heinemeier Hansson | MIT | The lock service and fingerprint model, kept unchanged apart from lines marked `omacraft:`; the password field's behaviour in the scene; how the login theme picks a session and logs in | `plugins/lock/Service.qml`, `plugins/lock/FingerprintModel.js`, `plugins/lock/LockScene.qml`, `packaging/login/Main.qml` |
 | [Omarchy](https://github.com/omacom/omarchy) `ScreenMoveRemap` | David Heinemeier Hansson | MIT | The guard that re-places the bar and background when a monitor moves (undocking), kept after Omarchy's 2026-11-02 update removed it from its shell | `plugins/omabar16/ScreenMoveRemap.qml`, `plugins/studio/ScreenMoveRemap.qml` |
@@ -70,7 +71,9 @@ of their code is in this repository or the package.
 
 ### GPL-3.0
 
-OmaCraft isn't under the GPL, and no GPL-3.0 code is in it. These projects are
+OmaCraft isn't under the GPL, and no code is in it under the GPL only: REKTify's
+window in `src/rektify/` is GPL-3.0-or-later in REKTify, and its author licenses
+the copies in OmaCraft under MIT too. These projects are
 under GPL-3.0 and we're glad of them: Burn My Windows (Simon Schneegans), JaKooLit
 Hyprland-Dots (JaKooLit) and HyDE (HyDE Project) inspired parts of OmaCraft, each
 written anew; PyQt6 (Riverbank Computing) and archiso (Arch Linux contributors,

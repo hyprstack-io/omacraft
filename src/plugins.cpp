@@ -101,6 +101,10 @@ QList<Plugins::Definition> Plugins::definitions() {
          "Kasm Workspaces on the desktop: your remote and local Kasm servers' workspaces and Kasm's images run "
          "natively in Docker, in a carousel like the wallpaper picker's, each in a popup that minimises to the bar.",
          "hyprvyzr", "~/hyprstack.io/hyprvyze/plugin", "\u{f0379}"},
+        {"omacraft.rektify", "REKTify bar icon",
+         "REKTify's shield on the bar: one click opens REKTify, the security checklist, hardening fixes, Wazuh, "
+         "CVEs, rootkits, the link and email scanner and the network audit, on its page in OmaCraft.",
+         "rektify-setup", "~/Work/omacraft/plugins/rektify", "\u{f0565}"},
         {"omacraft.rofioma", "ROFIoma popups",
          "Draws ROFIoma's power menu, your menus and the keybind cheatsheet in the shell, with HyDE's wlogout "
          "hover: cards swell, round off and bounce under the pointer. Click a keybind to move it.",

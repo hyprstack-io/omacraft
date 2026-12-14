@@ -3,16 +3,7 @@
 # bug report needs. It reads the system and changes nothing.
 
 fails=0 warns=0
-if [[ -t 1 ]]; then
-  ok=$'\e[32m  ok\e[0m' warn=$'\e[33mwarn\e[0m' fail=$'\e[31mfail\e[0m'
-else
-  ok='  ok' warn='warn' fail='fail'
-fi
-pass() { printf '%s  %s\n' "$ok" "$1"; }
-warned() { printf '%s  %s\n' "$warn" "$1"; warns=$((warns + 1)); }
-failed() { printf '%s  %s\n' "$fail" "$1"; fails=$((fails + 1)); }
 has() { command -v "$1" >/dev/null 2>&1; }
-info() { printf '  %-12s %s\n' "$1" "${2:-unknown}"; }
 
 config=${XDG_CONFIG_HOME:-$HOME/.config}
 
@@ -52,6 +43,49 @@ theme_color() { # key -> its "#rrggbb" in the current theme's colors.toml
     return
   done
 }
+
+# Colour for the report, under the same rules as the title: none when piped
+# (OmaDamn parses this output), with NO_COLOR, OMACRAFT_DOCTOR_PLAIN or a dumb
+# TERM. The layout stays byte-for-byte the same once the escapes are gone.
+color=0
+[[ -t 1 && -z ${NO_COLOR:-} && -z ${OMACRAFT_DOCTOR_PLAIN:-} && ${TERM:-dumb} != dumb ]] && color=1
+truecolor=0
+[[ ${COLORTERM:-} == truecolor || ${COLORTERM:-} == 24bit ]] && truecolor=1
+
+rgb() { # "r;g;b" -> its foreground escape
+  printf '\e[38;2;%sm' "$1"
+}
+
+if ((color)); then
+  reset=$'\e[0m' bold=$'\e[1m' dim=$'\e[2m'
+  if ((truecolor)); then
+    # Pass, warn and fail keep their meaning whatever the wallpaper made of the
+    # theme's red and green (hyprskin themes can turn them all one hue), so
+    # they're fixed, picked for the theme's light or dark mode. The accent,
+    # which carries no meaning, comes from the theme.
+    if [[ $(sed -nE 's/^[[:space:]]*mode[[:space:]]*=[[:space:]]*"(light|dark)".*/\1/p' \
+      "${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/current/theme/colors.toml" 2>/dev/null) == light ]]; then
+      c_ok=$(rgb '26;127;55') c_warn=$(rgb '154;103;0') c_fail=$(rgb '207;34;46')
+    else
+      c_ok=$(rgb '126;231;135') c_warn=$(rgb '242;204;96') c_fail=$(rgb '255;123;114')
+    fi
+    accent=$(hex_rgb "$(theme_color accent)") || accent='81;179;252'
+    c_accent=$(rgb "$accent")
+  else
+    c_ok=$'\e[32m' c_warn=$'\e[33m' c_fail=$'\e[31m' c_accent=$'\e[36m'
+  fi
+else
+  reset='' bold='' dim='' c_ok='' c_warn='' c_fail='' c_accent=''
+fi
+
+# A command or path in a message, lit so it can be picked out and copied.
+code() { printf '%s%s%s' "$c_accent" "$1" "$reset"; }
+heading() { printf '%s%s%s\n' "$bold$c_accent" "$1" "$reset"; }
+pass() { printf '%s  %s\n' "$bold$c_ok  ok$reset" "$1"; }
+warned() { printf '%s  %s\n' "$bold${c_warn}warn$reset" "$1"; warns=$((warns + 1)); }
+failed() { printf '%s  %s\n' "$bold${c_fail}fail$reset" "$1"; fails=$((fails + 1)); }
+skipped() { printf '%s  %s %s\n' "$dim  --" "$1 not installed" "($2)$reset"; }
+info() { printf '  %s%-12s%s %s\n' "$dim" "$1" "$reset" "${2:-unknown}"; }
 
 show_title() {
   local -a lines
@@ -130,7 +164,7 @@ show_title() {
 }
 
 show_title
-echo 'Needed'
+heading 'Needed'
 
 if [[ -f /etc/arch-release ]] || grep -qE '^ID(_LIKE)?=.*arch' /etc/os-release 2>/dev/null; then
   pass 'Arch-based system'
@@ -158,7 +192,7 @@ fi
 if [[ -f $config/hypr/hyprland.lua ]]; then
   pass 'Hyprland uses Lua config'
 elif [[ -f $config/hypr/hyprland.conf ]]; then
-  warned 'Hyprland uses hyprland.conf: keys, borders and transitions need ~/.config/hypr/hyprland.lua'
+  warned "Hyprland uses $(code hyprland.conf): keys, borders and transitions need $(code '~/.config/hypr/hyprland.lua')"
 else
   warned 'No Hyprland config found in ~/.config/hypr'
 fi
@@ -174,7 +208,7 @@ if has omarchy-shell; then
   if timeout 5 omarchy-shell shell listPlugins >/dev/null 2>&1; then
     pass 'The shell is answering'
   else
-    warned 'The shell is not answering. Start it with: omarchy restart shell'
+    warned "The shell is not answering. Start it with: $(code 'omarchy restart shell')"
   fi
 else
   failed 'The Omarchy 4 shell is not installed. OmaCraft opens, but its plugins need omarchy-shell to load'
@@ -185,7 +219,7 @@ count=$(find "$packaged" -mindepth 2 -maxdepth 2 -name manifest.json 2>/dev/null
 if ((count > 0)); then
   pass "$count plugins in $packaged"
 else
-  failed "No plugins in $packaged: reinstall the omacraft package"
+  failed "No plugins in $(code "$packaged"): reinstall the omacraft package"
 fi
 
 if [[ -d $config/omarchy/plugins ]]; then
@@ -222,7 +256,7 @@ if [[ $polkit_plugin == on ]]; then
 elif pgrep -f 'polkit.*(agent|authentication)|hyprpolkitagent' >/dev/null 2>&1; then
   pass 'Polkit agent running'
 elif [[ $polkit_plugin == off ]]; then
-  warned "The shell's polkit agent is off: turn it on with omarchy-shell shell setPluginEnabled omarchy.polkit true"
+  warned "The shell's polkit agent is off: turn it on with $(code 'omarchy-shell shell setPluginEnabled omarchy.polkit true')"
 else
   warned 'No polkit agent seen: Login, OmaBuilds, Screensaver and Boot Splash need one to ask for your password'
 fi
@@ -236,7 +270,7 @@ done
 if ((${#missing_helpers[@]} == 0)); then
   pass 'Root helpers installed'
 else
-  warned "Root helpers missing (${missing_helpers[*]}): Login, OmaBuilds, Screensaver and Boot Splash need the package's, from bin/install"
+  warned "Root helpers missing (${missing_helpers[*]}): Login, OmaBuilds, Screensaver and Boot Splash need the package's, from $(code bin/install)"
 fi
 
 if pgrep -x xdg-desktop-portal >/dev/null 2>&1 || ! has systemctl \
@@ -247,7 +281,7 @@ else
 fi
 
 echo
-echo 'Optional'
+heading 'Optional'
 for item in \
   'plymouth-set-default-theme:plymouth:Boot Splash' \
   'ttfx:ttfx:animated boot intros' \
@@ -262,12 +296,12 @@ for item in \
   if has "$command"; then
     pass "$package ($purpose)"
   else
-    printf '  --  %s not installed (%s)\n' "$package" "$purpose"
+    skipped "$package" "$purpose"
   fi
 done
 
 echo
-echo 'This machine'
+heading 'This machine'
 info OmaCraft "$(pacman -Q omacraft 2>/dev/null)"
 info System "$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}") on $(uname -m)"
 info Kernel "$(uname -r)"
@@ -286,8 +320,10 @@ if has hyprctl && has jq && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
 fi
 
 echo
+warnings="$warns warning(s)"
+((warns > 0)) && warnings="$c_warn$warnings$reset"
 if ((fails > 0)); then
-  echo "$fails problem(s) stop OmaCraft working here, $warns warning(s)."
+  echo "$bold$c_fail$fails problem(s)$reset stop OmaCraft working here, $warnings."
   exit 1
 fi
-echo "Ready, with $warns warning(s)."
+echo "$bold${c_ok}Ready$reset, with $warnings."

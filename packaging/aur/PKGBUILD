@@ -25,7 +25,8 @@ optdepends=('omarchy: the Omarchy 4 shell every plugin runs in; plain Hyprland c
             "wtype: ROFIoma's pickers typing what is picked"
             'swaync: notifications styled in ROFIoma'
             'python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window'
-            'alienflare: the keyboard lights on Alienware laptops')
+            'alienflare: the keyboard lights on Alienware laptops'
+            'rektify: the REKTify page (its administrator helper, checks and link scanner)')
 makedepends=('gcc' 'make' 'rsync' 'git')
 options=('!debug')
 install=omacraft.install

@@ -33,6 +33,7 @@ HEADERS += \
     src/hardware.h \
     src/hyprcraft.h \
     src/hyprvyzr.h \
+    src/rektifyhost.h \
     src/isobuilder.h \
     src/launcher.h \
     src/locklogon.h \
@@ -75,6 +76,7 @@ SOURCES += \
     src/hardware.cpp \
     src/hyprcraft.cpp \
     src/hyprvyzr.cpp \
+    src/rektifyhost.cpp \
     src/isobuilder.cpp \
     src/launcher.cpp \
     src/locklogon.cpp \
@@ -105,3 +107,6 @@ SOURCES += \
 LIBS += -lLayerShellQtInterface
 
 RESOURCES += src/resources.qrc
+
+# REKTify's window, copied by bin/sync-rektify, for the REKTify page.
+include(src/rektify/rektify.pri)

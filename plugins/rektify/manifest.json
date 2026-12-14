@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "omacraft.rektify",
+  "name": "REKTify",
+  "version": "1.0.0",
+  "author": "HyprStack.io",
+  "license": "MIT",
+  "description": "REKTify's shield on the bar. Clicking it opens REKTify in OmaCraft: the security checklist, hardening fixes you approve, Wazuh, CVEs, rootkits, the link and email-header scanner and the network audit. OmaCraft's REKTify Setup page puts it on the bar or the side dock.",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "barWidget": {
+    "displayName": "REKTify",
+    "description": "Opens REKTify in OmaCraft",
+    "category": "Utility",
+    "aliases": ["rektify", "security", "scanner", "hardening"],
+    "allowMultiple": false,
+    "defaultSection": "right"
+  }
+}

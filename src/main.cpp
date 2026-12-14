@@ -37,6 +37,7 @@
 #include "edgetab.h"
 #include "hyprcraft.h"
 #include "hyprvyzr.h"
+#include "rektifyhost.h"
 #include "isobuilder.h"
 #include "lights.h"
 #include "marketplace.h"
@@ -425,6 +426,8 @@ int main(int argc, char *argv[]) {
 
     qmlRegisterType<SyntaxHighlighter>("Omacraft", 1, 0, "SyntaxHighlighter");
     qmlRegisterType<AsciiView>("Omacraft", 1, 0, "AsciiView");
+    // The REKTify page: REKTify's own window, in a QML context of its own.
+    qmlRegisterType<RektifyHost>("Omacraft", 1, 0, "RektifyHost");
 
     // Outlives the engine, which reads it.
     Omadamn::Launcher omadamnLauncher;

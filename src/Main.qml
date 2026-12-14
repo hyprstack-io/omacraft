@@ -40,6 +40,9 @@ ApplicationWindow {
         { id: "hyprcraft", section: "Distro Developer", name: "Dotfile Generator", glyph: "\u{f359}", plugin: "omacraft.hyprcraft", file: "HyprCraftPage.qml" },
         { id: "iso", section: "Distro Developer", name: "ISOma Builder", glyph: "\u{ede9}", plugin: "", file: "IsoPage.qml" },
         { id: "hyprvyzr", section: "Kasm Workspaces", name: "HyprVyzr", glyph: "\u{e7b0}", plugin: "omacraft.hyprvyzr", file: "HyprvyzrPage.qml" },
+        { id: "rektify", section: "REKTify", name: "REKTify", glyph: "\u{f0565}", plugin: "", file: "RektifyPage.qml" },
+        // Off the list: the Setup button in REKTify's header opens it, and REKTify stays lit meanwhile.
+        { id: "rektify-setup", section: "REKTify", name: "REKTify Setup", glyph: "\u{f0493}", plugin: "omacraft.rektify", file: "RektifySetupPage.qml", hidden: true, parent: "rektify" },
         { id: "themes", section: "Omarchy Marketplace", name: "Omarchy Themes", glyph: "\u{f03d8}", plugin: "", file: "ThemeMarketPage.qml" },
         { id: "market", section: "Omarchy Marketplace", name: "Omarchy Plugins", glyph: "\u{f0003}", plugin: "", file: "PluginMarketPage.qml" }
     ]
@@ -390,7 +393,8 @@ ApplicationWindow {
                         id: nav
                         readonly property var modelData: entry.modelData
                         readonly property int index: entry.index
-                        readonly property bool chosen: win.current === index
+                        // A hidden page lights the entry it belongs to.
+                        readonly property bool chosen: win.current === index || win.pages[win.current].parent === modelData.id
                         readonly property string pluginState: win.pageState(modelData)
                         readonly property color tone: Qt.color(theme.accent)
 

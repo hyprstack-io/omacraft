@@ -1,0 +1,38 @@
+<RCC>
+    <qresource prefix="/rektify">
+        <file>ActionButton.qml</file>
+        <file>AppDialog.qml</file>
+        <file>Badge.qml</file>
+        <file>ChecklistPane.qml</file>
+        <file>CodeBlock.qml</file>
+        <file>DetailPane.qml</file>
+        <file>FirewallView.qml</file>
+        <file>FixAllDialog.qml</file>
+        <file>FixDialog.qml</file>
+        <file>HelpOverlay.qml</file>
+        <file>HubDetail.qml</file>
+        <file>IsolationView.qml</file>
+        <file>LinksPane.qml</file>
+        <file>LogDialog.qml</file>
+        <file>LynisPane.qml</file>
+        <file>NetworkPane.qml</file>
+        <file>PlanDialog.qml</file>
+        <file>PortsView.qml</file>
+        <file>Prose.qml</file>
+        <file>RektifyView.qml</file>
+        <file>ReportView.qml</file>
+        <file>RulesView.qml</file>
+        <file>ScanView.qml</file>
+        <file>ScoreRing.qml</file>
+        <file>SectionTitle.qml</file>
+        <file>SourceStrip.qml</file>
+        <file>Sparkline.qml</file>
+        <file>Style.qml</file>
+        <file>TrafficView.qml</file>
+        <file>WazuhSetupDialog.qml</file>
+        <file>qmldir</file>
+    </qresource>
+    <qresource prefix="/">
+        <file alias="wazuh-sca.json">wazuh-sca.json</file>
+    </qresource>
+</RCC>

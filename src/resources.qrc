@@ -21,6 +21,8 @@
         <file alias="HyprvyzrTitle.qml">../plugins/hyprvyzr/HyprvyzrTitle.qml</file>
         <file alias="HyprvyzrArt.js">../plugins/hyprvyzr/HyprvyzrArt.js</file>
         <file alias="HyprvyzrPage.qml">HyprvyzrPage.qml</file>
+        <file alias="RektifyPage.qml">RektifyPage.qml</file>
+        <file alias="RektifySetupPage.qml">RektifySetupPage.qml</file>
         <file alias="KasmView.qml">KasmView.qml</file>
         <file alias="RofiFx.js">../plugins/rofioma/RofiFx.js</file>
         <file alias="FxBackdrop.qml">../plugins/rofioma/FxBackdrop.qml</file>
