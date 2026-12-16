@@ -1,0 +1,8 @@
+/etc/passwd          644 root
+/etc/group           644 root
+/etc/shadow          600 root
+/etc/gshadow         600 root
+/etc/sudoers         440 root
+/etc/sudoers.d       750 root
+/etc/ssh/sshd_config 600 root
+/etc/crontab         600 root

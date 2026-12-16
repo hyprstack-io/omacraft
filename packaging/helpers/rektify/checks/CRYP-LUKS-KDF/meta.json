@@ -1,0 +1,15 @@
+{
+  "title": "Disk encryption passphrases resist GPU cracking",
+  "category": "Boot & Disk",
+  "severity": "medium",
+  "description": "Checks that every LUKS volume uses the LUKS2 format and that every key slot derives its key with argon2id or argon2i rather than PBKDF2.",
+  "rationale": "If a laptop is stolen, the attacker can copy the LUKS header and try passphrases offline for as long as they like. PBKDF2, used by LUKS1 and by older or GRUB-compatible LUKS2 slots, needs almost no memory, so a few GPUs test millions of guesses per second. Argon2id requires about a gigabyte of memory per guess, which makes GPU and ASIC cracking orders of magnitude slower. It is the one part of disk encryption that a strong-but-not-perfect passphrase relies on.",
+  "remediation": [
+    "Back up the header first and store the copy off this disk: `sudo cryptsetup luksHeaderBackup /dev/DEVICE --header-backup-file luks-header.img`",
+    "LUKS1 volume: convert it with `sudo cryptsetup convert /dev/DEVICE --type luks2` (from a live USB if it's the root volume), then continue below.",
+    "Convert each PBKDF2 key slot: `sudo cryptsetup luksConvertKey /dev/DEVICE --pbkdf argon2id` (it asks for that slot's passphrase).",
+    "Check with `sudo cryptsetup luksDump /dev/DEVICE`. GRUB before 2.12 cannot unlock argon2 slots, so only do this for /boot volumes if your bootloader supports it (Limine and systemd-boot unlock in the initramfs, which does)."
+  ],
+  "lynis": [],
+  "cis": []
+}

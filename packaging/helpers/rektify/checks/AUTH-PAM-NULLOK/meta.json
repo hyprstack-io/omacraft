@@ -1,0 +1,17 @@
+{
+  "title": "Login does not accept empty passwords",
+  "category": "Accounts",
+  "severity": "low",
+  "description": "Checks that no PAM service passes nullok to pam_unix, which would let an account with an empty password log in or unlock the screen with no password at all.",
+  "rationale": "AUTH-EMPTY-PASSWORD checks that no account has an empty password today; this closes the door for good. With nullok, any account that later ends up with a blank password field (a package that creates a user carelessly, a mistaken passwd -d, an attacker who can edit /etc/shadow once) becomes a passwordless login and a passwordless screen unlock.",
+  "remediation": [
+    "Make sure AUTH-EMPTY-PASSWORD passes first, or the accounts it lists will be locked out.",
+    "Remove the word `nullok` from every pam_unix.so line in /etc/pam.d/system-auth and any other file `grep -l nullok /etc/pam.d/*` lists.",
+    "Test in a new terminal with `sudo -k; sudo true` before closing your current session.",
+    "Package updates may restore a file. pacman keeps your edited /etc/pam.d/system-auth and saves the new one as .pacnew, but files from other packages (such as Omarchy's lock screen) may be overwritten; rerun the audit after updates."
+  ],
+  "fixSummary": "Removes nullok from pam_unix.so lines in /etc/pam.d. Refuses if any account currently has an empty password.",
+  "fixCaution": "Changes the PAM configuration that every login, sudo, and screen unlock uses. Keep a root terminal open and test sudo in a new one before closing it.",
+  "lynis": [],
+  "cis": ["Ensure pam_unix does not include nullok"]
+}

@@ -1,0 +1,16 @@
+{
+  "title": "Crash dumps don't write program memory to disk",
+  "category": "Kernel",
+  "severity": "low",
+  "description": "Checks that systemd-coredump keeps nothing (Storage=none, ProcessSizeMax=0) and that /etc/security/limits.conf sets a hard core size limit of 0 for everyone.",
+  "rationale": "A core dump is a copy of a crashed program's memory: passwords, keys and session tokens included. Kept on disk, they can be read later by anyone who gets root or the disk.",
+  "remediation": [
+    "In /etc/systemd/coredump.conf, under [Coredump], set:\n  Storage=none\n  ProcessSizeMax=0",
+    "Add this line to /etc/security/limits.conf:\n  *               hard    core            0",
+    "Keep fs.suid_dumpable at 0 too (see KRNL-FS-PROTECT)."
+  ],
+  "fixSummary": "Sets Storage=none and ProcessSizeMax=0 in /etc/systemd/coredump.conf and adds `* hard core 0` to /etc/security/limits.conf.",
+  "fixCaution": "Crashes will no longer leave dumps for `coredumpctl debug` or crash diagnosis. Revert this fix when you need to debug a crash.",
+  "lynis": ["KRNL-5820"],
+  "cis": ["Ensure core dumps are restricted"]
+}

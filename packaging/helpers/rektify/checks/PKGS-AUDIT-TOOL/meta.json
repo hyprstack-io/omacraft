@@ -1,0 +1,11 @@
+{
+  "title": "arch-audit is installed",
+  "category": "Packages",
+  "severity": "low",
+  "description": "Checks that arch-audit, which matches installed packages against the Arch Linux security tracker, is installed.",
+  "rationale": "Without it there is no way to tell which installed packages have published vulnerabilities. REKTify (and Lynis) use it for PKGS-VULNERABLE.",
+  "remediation": ["Install it: `sudo pacman -S arch-audit`, then run `arch-audit` to see vulnerable packages."],
+  "fixSummary": "Installs arch-audit with pacman.",
+  "lynis": ["PKGS-7320"],
+  "cis": []
+}

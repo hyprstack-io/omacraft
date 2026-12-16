@@ -1,0 +1,17 @@
+{
+  "title": "pacman verifies package signatures",
+  "category": "Packages",
+  "severity": "high",
+  "description": "Checks /etc/pacman.conf for SigLevel settings that turn signature checks off (Never) or trust any key (TrustAll).",
+  "rationale": "Signatures are what stop a compromised mirror or a network attacker from handing you a backdoored package. With them off, pacman installs whatever it downloads, as root.",
+  "remediation": [
+    "Edit /etc/pacman.conf with `sudo nano /etc/pacman.conf`.",
+    "Set the global option under [options] to `SigLevel = Required DatabaseOptional` and remove `Never`/`TrustAll` from any repository section.",
+    "If a third-party repo needs it, import and locally sign its key instead: `sudo pacman-key --recv-keys KEYID && sudo pacman-key --lsign-key KEYID`.",
+    "Make sure the keyring is set up: `sudo pacman-key --init && sudo pacman-key --populate archlinux`."
+  ],
+  "fixSummary": "Replaces every SigLevel that contains Never or TrustAll in /etc/pacman.conf with 'SigLevel = Required DatabaseOptional'.",
+  "fixCaution": "Unsigned third-party repositories will stop working until you import their signing keys.",
+  "lynis": ["PKGS-7314"],
+  "cis": ["Ensure GPG keys are configured", "Ensure package manager signature checking is globally activated"]
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Filesystem link protections and setuid core dumps",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks fs.protected_hardlinks, fs.protected_symlinks, fs.protected_fifos, fs.protected_regular, and fs.suid_dumpable.",
+  "rationale": "These stop a whole class of attacks where a user plants a link or FIFO in /tmp and tricks a privileged program into writing through it. suid_dumpable = 0 keeps setuid programs from dumping memory (which may hold password hashes) to disk when they crash.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-fs.conf containing:\n  fs.protected_hardlinks = 1\n  fs.protected_symlinks = 1\n  fs.protected_fifos = 2\n  fs.protected_regular = 2\n  fs.suid_dumpable = 0",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-fs.conf`",
+    "Crash dumps of normal programs keep working; only setuid programs stop dumping."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-fs.conf and loads it.",
+  "lynis": ["KRNL-6000", "KRNL-5820"],
+  "cis": ["Ensure core dumps are restricted"]
+}

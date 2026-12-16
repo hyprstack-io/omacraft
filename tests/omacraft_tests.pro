@@ -14,7 +14,7 @@ HEADERS += \
 
 SOURCES += \
     main.cpp omacraft_tests.cpp iso_tests.cpp cursoricons_tests.cpp hyprvyzr_tests.cpp lights_tests.cpp hyprsettings_tests.cpp \
-    ../src/hyprvyzr.cpp ../src/hyprsettings.cpp ../src/rektifyhost.cpp rektify_tests.cpp \
+    ../src/hyprvyzr.cpp ../src/hyprsettings.cpp ../src/rektifyhost.cpp rektify_tests.cpp rektify_suite_tests.cpp \
     ../src/omadamn/screen.cpp ../src/omadamn/scan.cpp ../src/omadamn/view.cpp ../src/omadamn/dashboard.cpp ../src/omadamn/opener.cpp omadamn_tests.cpp \
     ../src/agentdock.cpp ../src/animations.cpp ../src/introreel.cpp ../src/asciiview.cpp ../src/bar.cpp ../src/bootsplash.cpp ../src/buildconfig.cpp ../src/drives.cpp \
     ../src/hyprcraft.cpp ../src/isobuilder.cpp ../src/launcher.cpp ../src/locklogon.cpp ../src/cursoricons.cpp ../src/gnomelook.cpp ../src/marketplace.cpp ../src/burn.cpp ../src/omascii.cpp ../src/plugins.cpp ../src/barmigration.cpp ../src/proc.cpp \

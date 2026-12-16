@@ -1,0 +1,15 @@
+{
+  "title": "Processes cannot debug (ptrace) unrelated processes",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that the Yama LSM restricts ptrace (kernel.yama.ptrace_scope >= 1).",
+  "rationale": "With ptrace_scope = 0, any program you run can attach to your browser, password manager, or SSH agent and read secrets straight out of their memory. Scope 1 still lets debuggers like gdb debug their own children.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-ptrace.conf containing `kernel.yama.ptrace_scope = 1`",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-ptrace.conf`",
+    "To attach a debugger to an already-running process afterwards, use `sudo gdb -p PID`."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-ptrace.conf (ptrace_scope = 1) and loads it.",
+  "lynis": ["KRNL-6000"],
+  "cis": []
+}

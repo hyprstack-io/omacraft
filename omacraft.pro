@@ -110,5 +110,5 @@ LIBS += -lLayerShellQtInterface
 
 RESOURCES += src/resources.qrc
 
-# REKTify's window, copied by bin/sync-rektify, for the REKTify page.
+# REKTify, OmaCraft's security suite, for the REKTify page.
 include(src/rektify/rektify.pri)

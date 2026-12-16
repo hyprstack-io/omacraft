@@ -1,0 +1,14 @@
+{
+  "title": "FireWire DMA is blocked",
+  "category": "Storage",
+  "severity": "low",
+  "description": "Checks that the FireWire modules (firewire-core, firewire-ohci, firewire-sbp2) cannot be loaded.",
+  "rationale": "FireWire gives connected devices direct memory access, so anyone with physical access and a FireWire cable can read memory (including disk encryption keys) or unlock the session.",
+  "remediation": [
+    "Create /etc/modprobe.d/90-hyprsec-firewire.conf containing:\n  install firewire-core /bin/false\n  blacklist firewire-core\n  blacklist firewire-ohci\n  blacklist firewire-sbp2",
+    "Reboot, or `sudo modprobe -r firewire-ohci firewire-core`."
+  ],
+  "fixSummary": "Writes /etc/modprobe.d/90-hyprsec-firewire.conf blocking the FireWire stack.",
+  "lynis": ["STRG-1846"],
+  "cis": []
+}

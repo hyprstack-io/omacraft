@@ -1,0 +1,17 @@
+{
+  "title": "A firewall is active and blocks incoming connections",
+  "category": "Firewall",
+  "severity": "high",
+  "description": "Checks for an active ufw with default-deny incoming, or an nftables/firewalld setup whose input policy drops traffic.",
+  "rationale": "A default-deny firewall means a service started by accident, or one listening on all interfaces by default, isn't reachable from the coffee-shop Wi-Fi.",
+  "remediation": [
+    "Install ufw if needed: `sudo pacman -S ufw`.",
+    "Set the defaults: `sudo ufw default deny incoming` and `sudo ufw default allow outgoing`.",
+    "If you log in over SSH, allow it first so you don't cut yourself off: `sudo ufw limit ssh`.",
+    "Turn it on now and at boot: `sudo ufw enable` and `sudo systemctl enable ufw.service`.",
+    "Check: `sudo ufw status verbose`."
+  ],
+  "fixSummary": "Installs ufw if missing, sets deny incoming / allow outgoing, allows (rate-limited) SSH if sshd is running, enables ufw, and enables ufw.service at boot. Revert turns ufw off again.",
+  "lynis": ["FIRE-4590"],
+  "cis": ["Ensure a single firewall configuration utility is in use", "Ensure ufw default deny firewall policy"]
+}

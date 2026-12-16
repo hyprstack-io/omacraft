@@ -75,11 +75,11 @@ AppDialog {
 
     Repeater {
         model: [
-            { heading: "Or run it yourself in a terminal", command: "rektify-wazuh all",
+            { heading: "Or run it yourself in a terminal", command: "omacraft-wazuh all",
               note: "Deploys a hardened Wazuh manager in Docker, reachable only from this computer, with passwords of its own; installs and enrolls this computer's agent; and connects REKTify. Needs Docker, about 3 GB of memory while it runs, and about 8 GB of disk for its images." },
-            { heading: "Or connect a Wazuh you already run", command: "rektify-wazuh connect --dir /path/to/your/wazuh-docker/single-node",
+            { heading: "Or connect a Wazuh you already run", command: "omacraft-wazuh connect --dir /path/to/your/wazuh-docker/single-node",
               note: "The manager's API must answer on 127.0.0.1:55000. Without an .env holding API_PASSWORD it asks for the API admin password. For a manager on another machine, forward the port first: ssh -L 55000:127.0.0.1:55000 that-machine" },
-            { heading: "Check what's set up", command: "rektify-wazuh status", note: "" }
+            { heading: "Check what's set up", command: "omacraft-wazuh status", note: "" }
         ]
         delegate: ColumnLayout {
             required property var modelData

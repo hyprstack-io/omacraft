@@ -1,0 +1,14 @@
+{
+  "title": "Unprivileged user namespaces",
+  "category": "Kernel",
+  "severity": "info",
+  "description": "Reports whether ordinary users can create user namespaces (kernel.unprivileged_userns_clone, user.max_user_namespaces).",
+  "rationale": "A user namespace gives a program root inside its own sandbox, which also exposes kernel code (netfilter, mount, and filesystem handling) that is normally reachable only by real root. Many recent local privilege-escalation exploits start this way. But Chromium and Electron apps, Flatpak's bubblewrap, Steam, and rootless Podman use exactly this feature to sandbox themselves, so turning it off usually makes a desktop less safe overall. This is reported for information, not counted against the score.",
+  "remediation": [
+    "On a server, or a machine that runs no browsers, Flatpaks, or containers, turn it off: create /etc/sysctl.d/90-hyprsec-userns.conf containing `kernel.unprivileged_userns_clone = 0` and run `sudo sysctl -p /etc/sysctl.d/90-hyprsec-userns.conf`.",
+    "On a desktop, keep it on and lower the risk elsewhere instead: keep the kernel current (PKGS-UPDATES), keep AppArmor on (MACF-APPARMOR), and restrict io_uring (KRNL-IO-URING).",
+    "Alternatively, the linux-hardened kernel ships with it off and keeps its own setuid fallback for bubblewrap."
+  ],
+  "lynis": [],
+  "cis": []
+}

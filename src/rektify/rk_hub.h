@@ -1,5 +1,3 @@
-// Copied from REKTify (src/hub.h) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #pragma once
 
 #include <QDateTime>
@@ -60,7 +58,7 @@ public:
     Q_INVOKABLE void reopen(const QString &key);
     Q_INVOKABLE void acceptFile(const QString &key);
     Q_INVOKABLE void dismiss(const QString &key);
-    // Opt-in: runs `rektify-wazuh all` in a terminal window (it needs sudo and
+    // Opt-in: runs `omacraft-wazuh all` in a terminal window (it needs sudo and
     // Docker) and connects the checklist when it finishes. Returns an error.
     Q_INVOKABLE QString installWazuh();
 

@@ -1,0 +1,227 @@
+<!-- Local rules for the Arch host. IDs 100100-100399. -->
+
+<!-- ===================================================================
+     File integrity: raise severity by what the path means.
+     Base rules: 550 modified (L7), 553 deleted (L7), 554 added (L5).
+     First matching child wins, so the most specific come first.
+     =================================================================== -->
+<group name="local,syscheck,fim_critical,">
+
+  <rule id="100200" level="15">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/ld\.so\.preload$</field>
+    <description>FIM: /etc/ld.so.preload changed - possible userland rootkit ($(file))</description>
+    <mitre><id>T1574.006</id></mitre>
+    <group>rootkit,</group>
+  </rule>
+
+  <rule id="100201" level="12">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(sudoers$|sudoers\.d/|passwd$|shadow$|group$|gshadow$)</field>
+    <description>FIM: account or privilege file changed: $(file)</description>
+    <mitre><id>T1548.003</id><id>T1136.001</id></mitre>
+    <group>privilege_change,</group>
+  </rule>
+
+  <rule id="100202" level="12">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">/\.ssh/authorized_keys2?$</field>
+    <description>FIM: SSH authorized_keys changed: $(file)</description>
+    <mitre><id>T1098.004</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100203" level="12">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(pam\.d/|security/)</field>
+    <description>FIM: PAM / authentication stack changed: $(file)</description>
+    <mitre><id>T1556.003</id></mitre>
+  </rule>
+
+  <rule id="100204" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/ssh/</field>
+    <description>FIM: SSH configuration changed: $(file)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <rule id="100205" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/systemd/(system|user)/|/\.config/systemd/user/</field>
+    <description>FIM: systemd unit added or changed: $(file)</description>
+    <mitre><id>T1543.002</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100206" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(crontab$|cron\.d/)</field>
+    <description>FIM: cron schedule changed: $(file)</description>
+    <mitre><id>T1053.003</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100207" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(profile$|profile\.d/|environment$)|^/(root|home/[^/]+)/\.(bashrc|bash_profile|profile|zshrc|zprofile)$|/\.config/environment\.d/</field>
+    <description>FIM: shell startup file changed: $(file)</description>
+    <mitre><id>T1546.004</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100208" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/xdg/autostart/|/\.config/autostart/</field>
+    <description>FIM: desktop autostart entry changed: $(file)</description>
+    <mitre><id>T1547.013</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100209" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(pacman\.conf$|pacman\.d/hooks/)</field>
+    <description>FIM: pacman config or hook changed: $(file)</description>
+    <mitre><id>T1546</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100210" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(modules-load\.d/|modprobe\.d/|udev/rules\.d/|ld\.so\.conf\.d/)</field>
+    <description>FIM: kernel module, udev or loader config changed: $(file)</description>
+    <mitre><id>T1547.006</id></mitre>
+    <group>persistence,</group>
+  </rule>
+
+  <rule id="100211" level="10">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/etc/(hosts|nsswitch\.conf|nftables\.conf)$</field>
+    <description>FIM: name resolution or firewall config changed: $(file)</description>
+    <mitre><id>T1562.004</id><id>T1565.001</id></mitre>
+  </rule>
+
+  <rule id="100212" level="8">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">^/boot/|^/etc/(mkinitcpio\.conf|mkinitcpio\.d/|default/grub)</field>
+    <description>FIM: boot or initramfs file changed (expected after kernel upgrades): $(file)</description>
+    <mitre><id>T1542</id></mitre>
+  </rule>
+
+  <rule id="100213" level="10">
+    <if_sid>554</if_sid>
+    <field name="file" type="pcre2">^/usr/local/s?bin/|/\.local/bin/</field>
+    <description>FIM: new executable dropped in a local bin directory: $(file)</description>
+    <mitre><id>T1105</id></mitre>
+  </rule>
+
+  <!-- Hyprland config: edited often while ricing, keep visible but low -->
+  <rule id="100214" level="4">
+    <if_sid>550,553,554</if_sid>
+    <field name="file" type="pcre2">/\.config/hypr/</field>
+    <description>FIM: Hyprland config changed: $(file)</description>
+  </rule>
+
+</group>
+
+<!-- ===================================================================
+     Rootcheck / host anomaly detection. Base: 510 (L7).
+     =================================================================== -->
+<group name="local,rootcheck,">
+
+  <rule id="100300" level="13">
+    <if_sid>510</if_sid>
+    <match type="pcre2">(?i)rootkit|trojaned version</match>
+    <description>Rootcheck: rootkit or trojaned binary detected: $(title)</description>
+    <mitre><id>T1014</id></mitre>
+    <group>rootkit,</group>
+  </rule>
+
+  <rule id="100301" level="12">
+    <if_sid>510</if_sid>
+    <match type="pcre2">(?i)hidden from /proc|hidden from (ps|kill)|port .* hidden</match>
+    <description>Rootcheck: hidden process or port detected</description>
+    <mitre><id>T1564.001</id><id>T1014</id></mitre>
+    <group>rootkit,</group>
+  </rule>
+
+  <rule id="100302" level="10">
+    <if_sid>510</if_sid>
+    <match type="pcre2">(?i)promisc</match>
+    <description>Rootcheck: network interface in promiscuous mode</description>
+    <mitre><id>T1040</id></mitre>
+  </rule>
+
+  <rule id="100303" level="8">
+    <if_sid>510</if_sid>
+    <match type="pcre2">(?i)hidden file|file .* in /dev|suspicious file</match>
+    <description>Rootcheck: suspicious or hidden file: $(title)</description>
+    <mitre><id>T1564.001</id></mitre>
+  </rule>
+
+</group>
+
+<!-- ===================================================================
+     pacman package activity (decoder: pacman)
+     =================================================================== -->
+<group name="local,pacman,package_activity,">
+
+  <rule id="100100" level="0">
+    <decoded_as>pacman</decoded_as>
+    <description>pacman: log entry</description>
+  </rule>
+
+  <rule id="100101" level="3">
+    <if_sid>100100</if_sid>
+    <field name="pacman.action">^installed$</field>
+    <description>pacman: installed $(pacman.package) $(pacman.version)</description>
+    <group>package_installed,</group>
+  </rule>
+
+  <rule id="100102" level="2">
+    <if_sid>100100</if_sid>
+    <field name="pacman.action">^upgraded$|^reinstalled$</field>
+    <description>pacman: $(pacman.action) $(pacman.package) $(pacman.version)</description>
+    <group>package_upgraded,</group>
+  </rule>
+
+  <rule id="100103" level="5">
+    <if_sid>100100</if_sid>
+    <field name="pacman.action">^removed$</field>
+    <description>pacman: removed $(pacman.package) $(pacman.version)</description>
+    <group>package_removed,</group>
+  </rule>
+
+  <rule id="100104" level="7">
+    <if_sid>100100</if_sid>
+    <field name="pacman.action">^downgraded$</field>
+    <description>pacman: downgraded $(pacman.package) $(pacman.version)</description>
+    <group>package_downgraded,</group>
+  </rule>
+
+  <rule id="100105" level="3">
+    <if_sid>100100</if_sid>
+    <field name="pacman.command">\.</field>
+    <description>pacman: ran $(pacman.command)</description>
+  </rule>
+
+  <rule id="100106" level="9">
+    <if_sid>100105</if_sid>
+    <field name="pacman.command" type="pcre2">--(nodeps|overwrite)|\s-[A-Za-z]*d[A-Za-z]*d|--dbonly</field>
+    <description>pacman: dependency/file safety checks bypassed: $(pacman.command)</description>
+    <mitre><id>T1562.001</id></mitre>
+  </rule>
+
+  <rule id="100107" level="5">
+    <if_sid>100100</if_sid>
+    <field name="pacman.severity">^warning$|^error$</field>
+    <description>pacman $(pacman.severity): $(pacman.message)</description>
+  </rule>
+
+  <!-- Many removals in a short window -->
+  <rule id="100108" level="10" frequency="15" timeframe="120">
+    <if_matched_sid>100103</if_matched_sid>
+    <description>pacman: 15+ packages removed within 2 minutes</description>
+    <mitre><id>T1485</id></mitre>
+  </rule>
+
+</group>

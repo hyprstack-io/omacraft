@@ -1,5 +1,3 @@
-// Copied from REKTify (src/rektifyclient.cpp) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #include "rk_rektifyclient.h"
 
 #include <QCoreApplication>
@@ -96,7 +94,7 @@ void RektifyClient::locate(const QString &libDir) {
         candidates << libDir;
     else
         candidates << qEnvironmentVariable("REKTIFY_LIB_DIR") << hubConfigLibDir()
-                   << QCoreApplication::applicationDirPath() + "/../scanner" << "/usr/lib/rektify/scanner";
+                   << QCoreApplication::applicationDirPath() + "/../packaging/helpers/rektify/scanner" << "/usr/lib/omacraft/rektify/scanner";
     for (const auto &dir : candidates) {
         if (!dir.isEmpty() && QFileInfo(dir + "/server.cjs").isFile()) {
             m_serverScript = QDir(dir).absoluteFilePath("server.cjs");
@@ -107,7 +105,7 @@ void RektifyClient::locate(const QString &libDir) {
     if (m_node.isEmpty() && QFileInfo("/usr/bin/node").isExecutable())
         m_node = "/usr/bin/node";
     if (m_serverScript.isEmpty())
-        m_error = "The link scanner is missing. Reinstall the rektify package, or set \"rektifyLibDir\" in "
+        m_error = "The link scanner is missing. Reinstall OmaCraft, or set \"rektifyLibDir\" in "
                   "~/.config/rektify/hub.json to a folder holding the scanner's server.cjs.";
     else if (m_node.isEmpty())
         m_error = "The link scanner needs Node.js (the nodejs package).";

@@ -1,0 +1,15 @@
+{
+  "title": "Every setuid program belongs to a package",
+  "category": "Files",
+  "severity": "medium",
+  "description": "Finds setuid and setgid programs on the root filesystem and reports any that no installed package owns.",
+  "rationale": "Setuid programs run with their owner's rights, usually root. One that no package installed is either something you built yourself or a planted backdoor.",
+  "remediation": [
+    "For each file listed, find out where it came from: `stat FILE`, `file FILE`, and whether you built or copied it there.",
+    "If you don't need it to run as root, remove the bit: `sudo chmod u-s,g-s FILE`, or delete the file.",
+    "If you can't explain it, treat it as a possible compromise."
+  ],
+  "lynis": [],
+  "cis": ["Audit SUID executables", "Audit SGID executables"],
+  "timeout": 300
+}

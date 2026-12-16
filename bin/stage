@@ -51,6 +51,30 @@ install -Dm755 src/omasavr-hook.sh "$dest/usr/lib/omacraft/omasavr-hook"
 install -Dm644 packaging/helpers/io.github.sk33m.omacraft.helpers.policy \
   "$dest/usr/share/polkit-1/actions/io.github.sk33m.omacraft.helpers.policy"
 
+# REKTify: its administrator helper with its checks, the IDS settings and the
+# vendored link scanner, all root-owned under one folder the polkit action
+# names; and the Wazuh kit with the command that deploys it.
+rektify="$dest/usr/lib/omacraft/rektify"
+install -Dm755 packaging/helpers/rektify/rektify-helper "$rektify/rektify-helper"
+install -Dm644 packaging/helpers/rektify/lib.sh "$rektify/lib.sh"
+for dir in packaging/helpers/rektify/checks/*/; do
+  for file in "$dir"*; do
+    install -Dm644 "$file" "$rektify/checks/$(basename "$dir")/$(basename "$file")"
+  done
+done
+install -Dm644 packaging/helpers/rektify/scanner/server.cjs "$rektify/scanner/server.cjs"
+if [ -d packaging/helpers/rektify/ids ]; then
+  for file in packaging/helpers/rektify/ids/*; do
+    install -Dm644 "$file" "$rektify/ids/$(basename "$file")"
+  done
+fi
+install -Dm644 packaging/helpers/io.github.sk33m.omacraft.rektify.policy \
+  "$dest/usr/share/polkit-1/actions/io.github.sk33m.omacraft.rektify.policy"
+install -Dm755 bin/omacraft-wazuh "$dest/usr/bin/omacraft-wazuh"
+(cd packaging/wazuh && find . -type f | while IFS= read -r f; do
+  install -Dm644 "$f" "$dest/usr/share/omacraft/wazuh/$f"
+done)
+
 # The HyprStack boot animation, which Boot Splash can make the boot screen.
 splash="$dest/usr/share/plymouth/themes/hyprstack-boot"
 install -dm755 "$splash/frames"

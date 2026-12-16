@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- REKTify's root helper. Unlike OmaCraft's other helpers it keeps the
+     authorization for a few minutes (auth_admin_keep), as it always has: a
+     fix is followed at once by a re-check of what it fixed, and asking twice
+     for one action teaches people to type the password without reading.
+     Only in an active local session. The helper validates every argument
+     against fixed lists and never runs text it is given. -->
+<policyconfig>
+  <vendor>OmaCraft</vendor>
+  <vendor_url>https://github.com/hyprstack-io/omacraft</vendor_url>
+  <icon_name>omacraft</icon_name>
+
+  <action id="io.github.sk33m.omacraft.rektify">
+    <description>Audit and harden security settings with REKTify</description>
+    <message>REKTify in OmaCraft needs administrator rights to inspect or change system security settings.</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/omacraft/rektify/rektify-helper</annotate>
+  </action>
+</policyconfig>

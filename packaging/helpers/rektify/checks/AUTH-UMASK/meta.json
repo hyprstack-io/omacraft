@@ -1,0 +1,14 @@
+{
+  "title": "The default umask keeps new files private to the group",
+  "category": "Accounts",
+  "severity": "low",
+  "description": "Checks UMASK in /etc/login.defs is 027 or stricter.",
+  "rationale": "With 022, every file a user creates is readable by every other account on the system, including service accounts.",
+  "remediation": [
+    "Edit /etc/login.defs with `sudo nano /etc/login.defs` and set `UMASK 027`.",
+    "It applies at the next login. Home directories on Arch are already 0700, so this mainly matters outside your home directory."
+  ],
+  "fixSummary": "Sets UMASK 027 in /etc/login.defs. Applies at the next login.",
+  "lynis": ["AUTH-9328"],
+  "cis": ["Ensure default user umask is 027 or more restrictive"]
+}

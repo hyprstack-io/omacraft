@@ -1,0 +1,17 @@
+{
+  "title": "Devices cannot read or write memory behind the kernel's back",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that an IOMMU is active, that every device group is translated by it with strict invalidation rather than passed through, and that Thunderbolt ports have kernel DMA protection or require approval for new devices.",
+  "rationale": "PCIe devices can read and write system memory directly (DMA). Without an IOMMU between them and RAM, a malicious Thunderbolt or USB4 device plugged in for a few seconds (Thunderclap, PCILeech) can dump disk encryption keys and passwords from memory or patch the running kernel, even on a locked screen. Internal devices matter too: a bug in Wi-Fi or Bluetooth firmware that an attacker can reach over the air (Broadpwn) becomes full control of the machine when that chip has unrestricted DMA. Passthrough mode leaves internal devices unrestricted, and lazy invalidation leaves a short window in which a device can still use memory it was given.",
+  "remediation": [
+    "Make sure VT-d (Intel) or AMD-Vi/SVM IOMMU is enabled in the firmware setup, along with 'Kernel DMA Protection' or 'Thunderbolt pre-boot ACL' where offered.",
+    "Add `iommu.passthrough=0 iommu.strict=1` (and `intel_iommu=on` on Intel) to the kernel command line. On Omarchy/Limine, append them inside the KERNEL_CMDLINE[default] quotes in /etc/default/limine and run `sudo limine-update`.",
+    "Reboot, then check with `cat /sys/kernel/iommu_groups/*/type | sort | uniq -c`; every group should say DMA.",
+    "If a Thunderbolt port has no DMA protection, set its security level to 'user' in the firmware so boltd asks before authorizing a device (`boltctl list`)."
+  ],
+  "fixSummary": "Appends iommu.passthrough=0 iommu.strict=1 (and intel_iommu=on on Intel CPUs) to KERNEL_CMDLINE in /etc/default/limine and runs limine-update. Only automated for Limine; takes effect after a reboot.",
+  "fixCaution": "Changes the kernel command line. Strict IOMMU mode costs a little throughput on very fast network and storage devices, and rarely, buggy firmware or drivers misbehave with the IOMMU fully on. Keep a live USB at hand in case the next boot fails.",
+  "lynis": [],
+  "cis": []
+}

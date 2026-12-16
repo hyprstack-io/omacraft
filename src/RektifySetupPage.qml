@@ -121,8 +121,8 @@ Item {
                             wrapMode: Text.WordWrap
                             color: theme.text
                             text: probe.installed
-                                  ? "The rektify package is installed. OmaCraft uses its administrator helper and link scanner, under REKTify's own polkit policy."
-                                  : "The rektify package isn't installed (not found: " + probe.missing + "). Install it with  yay -S rektify"
+                                  ? "REKTify's administrator helper and link scanner are installed with OmaCraft, under OmaCraft's polkit policy."
+                                  : "REKTify's helper isn't installed yet (not found: " + probe.missing + "). Install OmaCraft (bin/install from a checkout) to add it."
                         }
                     }
                     Label {

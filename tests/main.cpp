@@ -6,6 +6,7 @@ int runIsoTests(int argc, char **argv);
 int runLightsTests(int argc, char **argv);
 int runHyprSettingsTests(int argc, char **argv);
 int runOmadamnTests(int argc, char **argv);
+int runRektifyTests(int argc, char **argv);
 
 int main(int argc, char **argv)
 {
@@ -16,5 +17,6 @@ int main(int argc, char **argv)
     failures += runLightsTests(argc, argv);
     failures += runHyprSettingsTests(argc, argv);
     failures += runOmadamnTests(argc, argv);
+    failures += runRektifyTests(argc, argv);
     return failures;
 }

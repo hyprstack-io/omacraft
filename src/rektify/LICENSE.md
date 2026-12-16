@@ -1,18 +1,14 @@
-# REKTify's window, in OmaCraft
+# REKTify, in OmaCraft
 
-These files are copies of REKTify 2 (`~/Projects/hyprsec`), made by
-`bin/sync-rektify` for OmaCraft's REKTify page. Don't edit them here: change
-REKTify, then run the script again.
+REKTify (the security checklist, hardening audit, network section and link
+scanner) is part of OmaCraft. Its code lives here and in
+`packaging/helpers/rektify/` (the administrator helper and its checks, and the
+vendored link scanner). It started as the standalone REKTify 2 app, licensed
+under the GNU GPL version 3 or later; its copyright holder, apxlnx, licenses
+all of it to OmaCraft under the MIT licence, OmaCraft's own (see `LICENSE`
+at the top of OmaCraft), so OmaCraft as a whole stays MIT.
 
-REKTify itself is free software under the GNU General Public License, version 3
-or later. Its copyright holder, apxlnx, also licenses the copies in this folder to
-OmaCraft under the MIT licence, OmaCraft's own (see `LICENSE` at the top of
-OmaCraft), so OmaCraft as a whole stays MIT.
-
-`rk_theme.h` and `rk_theme.cpp` are adapted from Omacut (MIT, Copyright (c)
-David Heinemeier Hansson), as listed in `THIRD-PARTY-NOTICES.md`.
-
-What stays in the rektify package, under the GPL, and is only run by OmaCraft
-as separate programs: the administrator helper and its checks
-(`/usr/lib/rektify/rektify-helper`, `/usr/lib/rektify/checks`), the link
-scanner (`/usr/lib/rektify/scanner`) and the Wazuh kit.
+Third-party parts keep their own licences, listed in `THIRD-PARTY-NOTICES.md`:
+`rk_theme.h`/`rk_theme.cpp` are adapted from Omacut (MIT, Copyright (c) David
+Heinemeier Hansson), and the Wazuh kit in `packaging/wazuh/` comes
+from wazuh-docker under the GPL version 2 (its `LICENSE` is beside it).

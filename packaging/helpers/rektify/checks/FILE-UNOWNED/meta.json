@@ -1,0 +1,14 @@
+{
+  "title": "No system files belong to deleted users",
+  "category": "Files",
+  "severity": "low",
+  "description": "Finds files in /etc, /usr, /opt, /boot, and /var whose owner or group no longer exists.",
+  "rationale": "If a new account is created later and reuses that numeric ID, it silently becomes the owner of those files.",
+  "remediation": [
+    "For each file listed, give it a valid owner, usually root: `sudo chown root:root FILE`, or delete it if it is leftover from removed software.",
+    "To find all of them at once: `sudo find /etc /usr /opt /var -xdev \\( -nouser -o -nogroup \\) -ls`."
+  ],
+  "lynis": [],
+  "cis": ["Ensure no unowned files or directories exist", "Ensure no ungrouped files or directories exist"],
+  "timeout": 300
+}

@@ -1,0 +1,15 @@
+{
+  "title": "Kernel pointers and logs are hidden from users",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that kernel addresses (kernel.kptr_restrict), the kernel log (kernel.dmesg_restrict), and perf events (kernel.perf_event_paranoid) are not readable by unprivileged users.",
+  "rationale": "Exploits for kernel bugs usually need to know where kernel code and data live. Leaking addresses through /proc/kallsyms or dmesg defeats KASLR and makes those exploits far easier.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-kernel-info.conf containing:\n  kernel.kptr_restrict = 2\n  kernel.dmesg_restrict = 1\n  kernel.perf_event_paranoid = 2",
+    "Load it now: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-kernel-info.conf`",
+    "Reading dmesg now needs sudo: use `sudo dmesg` or `journalctl -k`."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-kernel-info.conf and loads it immediately.",
+  "lynis": ["KRNL-6000"],
+  "cis": ["Ensure kernel pointer and dmesg access is restricted"]
+}

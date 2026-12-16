@@ -1,0 +1,14 @@
+{
+  "title": "Swap is encrypted",
+  "category": "Boot & Disk",
+  "severity": "medium",
+  "description": "Checks every active swap device and swap file. zram (compressed RAM) and swap on an encrypted device pass.",
+  "rationale": "Anything in memory can be written to swap: passwords, keys, decrypted documents. Unencrypted swap leaves them on disk after shutdown.",
+  "remediation": [
+    "Simplest: use zram instead of disk swap (`sudo pacman -S zram-generator`, then create /etc/systemd/zram-generator.conf with `[zram0]`), and remove the unencrypted swap from /etc/fstab.",
+    "If you need disk swap (e.g. for hibernation), put it inside your LUKS volume: a swap file on the encrypted root filesystem is enough.",
+    "For a separate swap partition without hibernation, see the Arch Wiki 'dm-crypt/Swap encryption' (crypttab with a random key)."
+  ],
+  "lynis": [],
+  "cis": []
+}

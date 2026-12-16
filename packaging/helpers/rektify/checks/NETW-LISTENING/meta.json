@@ -1,0 +1,14 @@
+{
+  "title": "No services listen on the network",
+  "category": "Network",
+  "severity": "low",
+  "description": "Lists TCP and UDP sockets that accept connections from other machines (anything not bound to localhost).",
+  "rationale": "Each listening service is a door. Many are harmless (mDNS, LocalSend) and the firewall may already block them, but you should know what is listening and why.",
+  "remediation": [
+    "For each entry, decide whether you need it. The process name tells you what owns the socket.",
+    "Turn off services you don't use: `sudo systemctl disable --now NAME.service` (e.g. avahi-daemon, cups, sshd).",
+    "For ones you keep, make sure the firewall (FIRE-ACTIVE) only allows them where needed, e.g. `sudo ufw allow from 192.168.1.0/24 to any port 53317`."
+  ],
+  "lynis": ["NETW-3012"],
+  "cis": ["Ensure nonessential services are removed or masked"]
+}

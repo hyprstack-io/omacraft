@@ -1,0 +1,17 @@
+{
+  "title": "AppArmor mandatory access control is enabled",
+  "category": "Kernel",
+  "severity": "low",
+  "description": "Checks that AppArmor is among the kernel's active security modules and that its service loads profiles at boot.",
+  "rationale": "AppArmor confines programs that have profiles to only the files and capabilities they need, so a compromised service or app cannot read the rest of your system.",
+  "remediation": [
+    "Install the userspace tools: `sudo pacman -S apparmor`.",
+    "Add `lsm=landlock,lockdown,yama,integrity,apparmor,bpf` to the kernel command line. On Omarchy/Limine, append it inside the KERNEL_CMDLINE[default] quotes in /etc/default/limine and run `sudo limine-update`. On systemd-boot, add it to the `options` line in /boot/loader/entries/*.conf. On GRUB, add it to GRUB_CMDLINE_LINUX_DEFAULT and run `sudo grub-mkconfig -o /boot/grub/grub.cfg`.",
+    "Enable the profile loader: `sudo systemctl enable apparmor.service`.",
+    "Reboot, then check with `aa-enabled` and `sudo aa-status`."
+  ],
+  "fixSummary": "Installs apparmor, appends lsm=landlock,lockdown,yama,integrity,apparmor,bpf to KERNEL_CMDLINE in /etc/default/limine, runs limine-update, and enables apparmor.service. Only automated for Limine (Omarchy's bootloader); takes effect after a reboot.",
+  "fixCaution": "Changes the kernel command line. Keep a live USB at hand in case the next boot fails.",
+  "lynis": ["MACF-6208"],
+  "cis": ["Ensure AppArmor is installed", "Ensure AppArmor is enabled in the bootloader configuration"]
+}

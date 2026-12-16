@@ -1,0 +1,22 @@
+{
+  "title": "Obsolete filesystem drivers cannot be loaded",
+  "category": "Storage",
+  "severity": "low",
+  "description": "Checks that the cramfs, freevxfs, jffs2, hfs, hfsplus, and udf modules are blocked.",
+  "rationale": "Plugging in a crafted USB stick makes the kernel parse it with whatever filesystem driver matches. Rarely used drivers get little scrutiny and are a common source of exploitable bugs.",
+  "remediation": [
+    "Create /etc/modprobe.d/90-hyprsec-filesystems.conf containing, for each of cramfs, freevxfs, jffs2, hfs, hfsplus, udf:\n  install cramfs /bin/false\n  blacklist cramfs",
+    "Leave hfs/hfsplus out if you read Mac-formatted drives, and udf if you read DVDs or Blu-ray discs."
+  ],
+  "fixSummary": "Writes /etc/modprobe.d/90-hyprsec-filesystems.conf blocking cramfs, freevxfs, jffs2, hfs, hfsplus, and udf.",
+  "fixCaution": "Mac-formatted (HFS+) drives and DVD/Blu-ray discs (UDF) will no longer mount.",
+  "lynis": [],
+  "cis": [
+    "Ensure mounting of cramfs filesystems is disabled",
+    "Ensure mounting of freevxfs filesystems is disabled",
+    "Ensure mounting of jffs2 filesystems is disabled",
+    "Ensure mounting of hfs filesystems is disabled",
+    "Ensure mounting of hfsplus filesystems is disabled",
+    "Ensure mounting of udf filesystems is disabled"
+  ]
+}

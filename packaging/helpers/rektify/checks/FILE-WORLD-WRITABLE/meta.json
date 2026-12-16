@@ -1,0 +1,16 @@
+{
+  "title": "No system files are world-writable",
+  "category": "Files",
+  "severity": "medium",
+  "description": "Searches /etc, /usr, /boot, /opt, and /var (outside temp directories) for files anyone can write, and for world-writable directories without the sticky bit.",
+  "rationale": "A world-writable file in a system location lets any user, or any compromised program, change what root later runs or reads. World-writable directories without the sticky bit let users delete each other's files.",
+  "remediation": [
+    "For each file listed, remove write access for others: `sudo chmod o-w FILE`.",
+    "For each directory listed, add the sticky bit: `sudo chmod +t DIR`, or remove world write: `sudo chmod o-w DIR`.",
+    "If a package installed it that way, report it to the package maintainer."
+  ],
+  "fixSummary": "Removes world-write from each listed file (chmod o-w) and sets the sticky bit on each listed directory (chmod +t). Revert restores the previous modes.",
+  "lynis": ["FILE-7524"],
+  "cis": ["Ensure no world writable files exist", "Ensure sticky bit is set on all world-writable directories"],
+  "timeout": 300
+}

@@ -1,0 +1,22 @@
+{
+  "title": "The system was upgraded recently",
+  "category": "Packages",
+  "severity": "medium",
+  "description": "Reads /var/log/pacman.log for the last full system upgrade and, if pacman-contrib is installed, counts pending updates with checkupdates.",
+  "rationale": "Arch ships security fixes as normal updates. A system that hasn't been upgraded in weeks is running known-vulnerable packages.",
+  "remediation": [
+    "Read https://archlinux.org/news/ for any manual steps the upgrade needs.",
+    "Upgrade everything: `omarchy-update` on Omarchy, otherwise `sudo pacman -Syu` (and your AUR helper, e.g. `yay -Syu`).",
+    "Reboot if the kernel, systemd, or glibc was updated.",
+    "REKTify can run `pacman -Syu` for you (it snapshots / first when snapper is set up), but it answers pacman's questions with the defaults. If the news mentions manual steps, upgrade by hand instead."
+  ],
+  "lynis": [
+    "PKGS-7312"
+  ],
+  "cis": [
+    "Ensure updates, patches, and additional security software are installed"
+  ],
+  "timeout": 90,
+  "fixSummary": "Upgrades every repository package with `pacman -Syu`, after taking a snapper snapshot of / when snapper is set up. This is what fixes packages with known vulnerabilities (CVEs). AUR packages are not touched.",
+  "fixCaution": "A full upgrade can't be reverted from REKTify. Read https://archlinux.org/news/ first for manual steps, and reboot afterwards if the kernel, systemd or glibc changed. If a snapshot was taken, you can boot it from the Limine menu."
+}

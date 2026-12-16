@@ -1,5 +1,3 @@
-// Copied from REKTify (src/helperstream.cpp) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #include "rk_helperstream.h"
 
 #include <algorithm>

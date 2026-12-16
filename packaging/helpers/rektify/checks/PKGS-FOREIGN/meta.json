@@ -1,0 +1,13 @@
+{
+  "title": "Packages from outside the official repositories",
+  "category": "Packages",
+  "severity": "info",
+  "description": "Lists packages pacman cannot find in any configured repository (AUR or manually built packages).",
+  "rationale": "AUR packages are built from scripts anyone can upload, are not signed by Arch, and are not covered by arch-audit. They are not wrong to use, but each is software you vouched for yourself.",
+  "remediation": [
+    "Review the list: `pacman -Qm`. Remove what you no longer need with `sudo pacman -Rns NAME`.",
+    "For the rest, read the PKGBUILD before each update (most AUR helpers show a diff) and watch the AUR comments for takeovers."
+  ],
+  "lynis": [],
+  "cis": []
+}

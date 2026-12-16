@@ -1,0 +1,16 @@
+{
+  "title": "Kernel memory hardening options are on",
+  "category": "Boot & Disk",
+  "severity": "medium",
+  "description": "Checks, from the kernel command line and the kernel's build configuration, that memory is zeroed when allocated and freed (init_on_alloc, init_on_free), slab caches are not merged (slab_nomerge), the kernel stack offset is randomized per system call (randomize_kstack_offset), and the page allocator is randomized (page_alloc.shuffle).",
+  "rationale": "Most kernel exploits turn a memory bug into control by placing attacker data next to, or in place of, the object the bug corrupts. Zeroing freed memory destroys leftover secrets and stale pointers that use-after-free bugs read. Keeping slab caches separate stops a bug in one kind of object from overwriting another. Randomizing stack offsets and page placement makes the layout an exploit depends on unpredictable. These are the defaults of the linux-hardened kernel and of KSPP's recommendations; init_on_free costs roughly 1 to 5% on memory-heavy workloads.",
+  "remediation": [
+    "Add `init_on_alloc=1 init_on_free=1 slab_nomerge randomize_kstack_offset=on page_alloc.shuffle=1` to the kernel command line.",
+    "On Omarchy/Limine, append them inside the KERNEL_CMDLINE[default] quotes in /etc/default/limine and run `sudo limine-update`. On systemd-boot, add them to the `options` line in /boot/loader/entries/*.conf. On GRUB, add them to GRUB_CMDLINE_LINUX_DEFAULT and run `sudo grub-mkconfig -o /boot/grub/grub.cfg`.",
+    "Reboot, then check with `cat /proc/cmdline`."
+  ],
+  "fixSummary": "Appends init_on_alloc=1 init_on_free=1 slab_nomerge randomize_kstack_offset=on page_alloc.shuffle=1 to KERNEL_CMDLINE in /etc/default/limine (skipping any already there) and runs limine-update. Only automated for Limine; takes effect after a reboot.",
+  "fixCaution": "Changes the kernel command line and costs a few percent of performance on memory-heavy work. Keep a live USB at hand in case the next boot fails.",
+  "lynis": [],
+  "cis": []
+}

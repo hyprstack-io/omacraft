@@ -1,0 +1,14 @@
+{
+  "title": "CPU vulnerability mitigations are active",
+  "category": "Kernel",
+  "severity": "high",
+  "description": "Reads /sys/devices/system/cpu/vulnerabilities and the kernel command line to find CPU flaws (Spectre, Meltdown, MDS, Retbleed, and friends) that the kernel reports as unmitigated.",
+  "rationale": "Unmitigated CPU flaws let code running on the machine, including JavaScript in a browser, read memory belonging to other processes or the kernel.",
+  "remediation": [
+    "Bring the kernel and CPU microcode up to date: `sudo pacman -Syu`, and make sure the matching microcode package (`intel-ucode` or `amd-ucode`) is installed (see KRNL-MICROCODE).",
+    "If the kernel command line contains `mitigations=off` or individual `no...` mitigation flags, remove them. On Omarchy/Limine, edit KERNEL_CMDLINE in /etc/default/limine, then run `sudo limine-update`. With systemd-boot edit the entry in /boot/loader/entries; with GRUB edit GRUB_CMDLINE_LINUX in /etc/default/grub and run `sudo grub-mkconfig -o /boot/grub/grub.cfg`.",
+    "Reboot, then re-run this audit."
+  ],
+  "lynis": [],
+  "cis": ["Ensure updates, patches, and additional security software are installed"]
+}

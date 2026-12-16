@@ -7,8 +7,8 @@ import Omacraft
 // REKTify, the whole app, inside OmaCraft: the security checklist, hardening
 // checks and fixes, Lynis, Wazuh, CVEs, rootkits, the link and email-header
 // scanner and the network section, with REKTify's own tabs and keys. The view
-// is REKTify's RektifyView.qml (copied by bin/sync-rektify); RektifyHost gives
-// it REKTify's objects. Root work goes through the rektify package's helper.
+// is REKTify's RektifyView.qml (src/rektify/); RektifyHost gives
+// it REKTify's objects. Root work goes through REKTify's helper in /usr/lib/omacraft/rektify.
 Item {
     id: page
 
@@ -46,7 +46,7 @@ Item {
         visible: host.installed && host.error === ""
     }
 
-    // Without the rektify package there's nothing to run.
+    // Without the installed helper there's nothing to run.
     ColumnLayout {
         anchors.centerIn: parent
         width: Math.min(560, parent.width - 64)
@@ -77,7 +77,8 @@ Item {
                   ? host.error
                   : "This page is REKTify: hardening checks with fixes you approve, Wazuh, CVEs, rootkits, the link and "
                     + "email-header scanner and the network section. It runs REKTify's own administrator helper and "
-                    + "scanner, which come with the rektify package. Not found: " + host.missing + "."
+                    + "scanner, which OmaCraft installs in /usr/lib/omacraft/rektify. Not found: " + host.missing + ". "
+                    + "From a checkout, run bin/install once."
         }
         Rectangle {
             visible: !host.installed

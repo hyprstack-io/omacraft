@@ -1,0 +1,14 @@
+{
+  "title": "Home directories are private",
+  "category": "Files",
+  "severity": "medium",
+  "description": "Checks that no home directory under /home is readable or writable by other users.",
+  "rationale": "Your home holds SSH keys, browser profiles, and documents. If other accounts (including service accounts a compromised daemon runs as) can read it, they can take all of that.",
+  "remediation": [
+    "Make each listed home directory private: `sudo chmod 700 /home/USER`.",
+    "If you share files with another local user on purpose, use a shared group directory instead of opening your whole home."
+  ],
+  "fixSummary": "Sets mode 700 on each home directory that is open to others. Revert restores the previous mode.",
+  "lynis": ["HOME-9304"],
+  "cis": ["Ensure users' home directories permissions are 750 or more restrictive"]
+}

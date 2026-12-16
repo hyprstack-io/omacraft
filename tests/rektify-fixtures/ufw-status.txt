@@ -1,0 +1,12 @@
+Status: active
+Logging: on (low)
+Default: deny (incoming), allow (outgoing), disabled (routed)
+New profiles: skip
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW IN    192.168.1.0/24             # ssh from lan
+1714:1764/udp              ALLOW IN    Anywhere                   # kdeconnect
+5432/tcp                   ALLOW IN    Anywhere
+23/tcp                     DENY IN     Anywhere
+22/tcp (v6)                ALLOW IN    Anywhere (v6)

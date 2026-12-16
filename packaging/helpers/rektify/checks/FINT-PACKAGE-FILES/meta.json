@@ -1,0 +1,16 @@
+{
+  "title": "Installed program files match their packages",
+  "category": "Integrity",
+  "severity": "medium",
+  "description": "Runs pacman -Qkk and reports executables and libraries under /usr whose checksum or size no longer matches the package that installed them. Configuration files are ignored. This is the same idea as Wazuh's file integrity monitoring, using pacman's database as the baseline.",
+  "rationale": "A modified binary in /usr/bin or a library in /usr/lib is how rootkits and backdoors persist. Legitimate changes there are rare.",
+  "remediation": [
+    "Look at each file listed. Check when it changed (`stat FILE`) and whether you did that on purpose (e.g. a manual `make install` overwriting a package file).",
+    "If you didn't, treat it as a possible compromise: reinstall the owning package from a trusted mirror (`sudo pacman -S $(pacman -Qqo FILE)`), and consider whether the rest of the system can still be trusted.",
+    "Re-run this audit afterwards."
+  ],
+  "fixSummary": "Reinstalls each package that owns a modified file, restoring the original files from the repositories.",
+  "lynis": ["FINT-4350"],
+  "cis": ["Ensure filesystem integrity is regularly checked"],
+  "timeout": 900
+}

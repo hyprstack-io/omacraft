@@ -1,7 +1,6 @@
 // The REKTify page: RektifyHost shows REKTify's own view with REKTify's
 // objects in a child context (OmaCraft's `theme` must stay OmaCraft's), stays
-// empty without the rektify package, and the copies in src/rektify/ match
-// REKTify (bin/sync-rektify --check).
+// empty without its helper, and REKTify's code is OmaCraft's own.
 
 #include <QDir>
 #include <QFile>
@@ -108,12 +107,22 @@ void OmacraftTests::rektifyHostStaysEmptyWithoutThePackage() {
     RektifyHost::setLibDirForTests({});
 }
 
-void OmacraftTests::rektifyCopiesMatchRektify() {
-    const QString source = qEnvironmentVariable("REKTIFY_SOURCE", QDir::homePath() + "/Projects/hyprsec");
-    if (!QFile::exists(source + "/src/RektifyView.qml"))
-        QSKIP("REKTify's source isn't checked out here");
-    QProcess sync;
-    sync.start(QStringLiteral(OMACRAFT_SOURCE_DIR) + "/bin/sync-rektify", {"--check", source});
-    QVERIFY(sync.waitForFinished(30000));
-    QVERIFY2(sync.exitCode() == 0, sync.readAllStandardError().constData());
+void OmacraftTests::rektifyLivesInOmacraft() {
+    // REKTify is OmaCraft's own code now: its helper is installed under
+    // OmaCraft's lib folder, and nothing names the old rektify package.
+    QCOMPARE(QString(RektifyHost::kLibDir), QString("/usr/lib/omacraft/rektify"));
+    const QString root = QStringLiteral(OMACRAFT_SOURCE_DIR);
+    QVERIFY(QFileInfo(root + "/packaging/helpers/rektify/rektify-helper").isExecutable());
+    QVERIFY(QDir(root + "/packaging/helpers/rektify/checks").entryList(QDir::Dirs | QDir::NoDotAndDotDot).size() >= 60);
+    QVERIFY(QFile::exists(root + "/packaging/helpers/rektify/scanner/server.cjs"));
+    QVERIFY(QFileInfo(root + "/bin/omacraft-wazuh").isExecutable());
+    QVERIFY(!QFile::exists(root + "/bin/sync-rektify"));
+    for (const auto &info : QDir(root + "/src/rektify").entryInfoList(QDir::Files)) {
+        QFile f(info.filePath());
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        const QByteArray text = f.readAll();
+        for (const char *stale : {"/usr/lib/rektify", "/usr/share/rektify", "Copied from REKTify", "bin/sync-rektify",
+                                  "rektify-wazuh"})
+            QVERIFY2(!text.contains(stale), qPrintable(info.fileName() + " still says " + stale));
+    }
 }

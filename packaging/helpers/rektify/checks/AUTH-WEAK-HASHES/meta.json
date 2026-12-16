@@ -1,0 +1,13 @@
+{
+  "title": "No passwords use weak hashes",
+  "category": "Accounts",
+  "severity": "medium",
+  "description": "Checks /etc/shadow for passwords hashed with DES, MD5 ($1$), or old Blowfish variants ($2$, $2a$).",
+  "rationale": "If /etc/shadow ever leaks (a backup, a stolen disk), weak hashes are cracked in minutes. yescrypt and SHA-512 are what Arch uses today.",
+  "remediation": [
+    "Make sure new passwords use a strong hash first (see AUTH-ENCRYPT-METHOD).",
+    "Have each listed user set their password again: `passwd` (as that user), or `sudo passwd USER`. The new hash uses the current method."
+  ],
+  "lynis": ["AUTH-9229"],
+  "cis": ["Ensure strong password hashing algorithm is configured"]
+}

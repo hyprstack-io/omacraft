@@ -1,0 +1,69 @@
+<!--
+  Centralised config for the "default" agent group, pushed by the manager to
+  every agent in it (here: this computer's agent, set up by omacraft-wazuh). Merged on top of the agent's
+  local /var/ossec/etc/ossec.conf. Severity for these paths is set in
+  local_rules.xml.
+-->
+<agent_config os="Linux">
+
+  <!-- File integrity monitoring -->
+  <syscheck>
+    <!-- Full scheduled scan every 6h (agent default is 12h) -->
+    <frequency>21600</frequency>
+    <scan_on_start>yes</scan_on_start>
+    <alert_new_files>yes</alert_new_files>
+
+    <!-- Identity, privilege, authentication: who-data via auditd records the user and process -->
+    <directories whodata="yes" report_changes="yes">/etc/passwd,/etc/group,/etc/sudoers,/etc/sudoers.d,/etc/pam.d,/etc/security,/etc/ssh</directories>
+    <directories whodata="yes">/etc/shadow,/etc/gshadow</directories>
+
+    <!-- System persistence and loader hijacking -->
+    <directories whodata="yes" report_changes="yes">/etc/systemd/system,/etc/systemd/user,/etc/cron.d,/etc/crontab,/etc/profile,/etc/profile.d,/etc/environment,/etc/ld.so.preload,/etc/ld.so.conf.d,/etc/modules-load.d,/etc/modprobe.d,/etc/udev/rules.d,/etc/xdg/autostart</directories>
+
+    <!-- Package manager, initramfs, bootloader -->
+    <directories whodata="yes" report_changes="yes">/etc/pacman.conf,/etc/pacman.d/hooks,/etc/mkinitcpio.conf,/etc/mkinitcpio.d,/etc/default/grub</directories>
+    <directories realtime="yes">/boot</directories>
+
+    <!-- Name resolution and firewall -->
+    <directories whodata="yes" report_changes="yes">/etc/hosts,/etc/nsswitch.conf,/etc/nftables.conf</directories>
+
+    <!-- root and user persistence points -->
+    <directories whodata="yes" report_changes="yes">/root/.ssh,/root/.bashrc,/root/.bash_profile,/root/.profile,/root/.zshrc</directories>
+    <directories realtime="yes" report_changes="yes">@HOME@/.ssh,@HOME@/.bashrc,@HOME@/.bash_profile,@HOME@/.profile,@HOME@/.zshrc,@HOME@/.zprofile,@HOME@/.config/autostart,@HOME@/.config/systemd/user,@HOME@/.config/environment.d,@HOME@/.config/hypr</directories>
+    <directories realtime="yes">@HOME@/.local/bin</directories>
+
+    <!-- Locally installed binaries and vendor units: scheduled scan only -->
+    <directories>/usr/local/bin,/usr/local/sbin,/usr/lib/systemd/system</directories>
+
+    <!-- Never ship secrets in diffs -->
+    <nodiff type="sregex">/\.ssh/id_[^/]*$|^/etc/ssh/ssh_host_.*_key$|^/etc/shadow|^/etc/gshadow</nodiff>
+
+    <!-- Churn with no security value -->
+    <ignore type="sregex">^/etc/pacman\.d/gnupg|\.(swp|swx|bak|tmp)$|~$</ignore>
+    <ignore>/etc/resolv.conf</ignore>
+    <ignore>/etc/ld.so.cache</ignore>
+  </syscheck>
+
+  <!-- Host anomaly / rootkit detection -->
+  <rootcheck>
+    <disabled>no</disabled>
+    <frequency>21600</frequency>
+    <check_files>yes</check_files>
+    <check_trojans>yes</check_trojans>
+    <check_dev>yes</check_dev>
+    <check_sys>yes</check_sys>
+    <check_pids>yes</check_pids>
+    <check_ports>yes</check_ports>
+    <check_if>yes</check_if>
+    <skip_nfs>yes</skip_nfs>
+    <ignore>/var/lib/docker</ignore>
+    <ignore>/var/lib/containerd</ignore>
+  </rootcheck>
+
+  <!-- Package activity, decoded by the "pacman" decoder -->
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/pacman.log</location>
+  </localfile>
+
+</agent_config>

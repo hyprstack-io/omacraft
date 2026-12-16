@@ -1,5 +1,3 @@
-// Copied from REKTify (src/checklist.h) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #pragma once
 
 #include <QAbstractListModel>

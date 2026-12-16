@@ -1,0 +1,14 @@
+{
+  "title": "sudo uses a pty and keeps its own log",
+  "category": "Accounts",
+  "severity": "low",
+  "description": "Checks that sudoers sets Defaults use_pty and a Defaults logfile.",
+  "rationale": "use_pty stops a command run with sudo from injecting keystrokes into your terminal after it exits. A dedicated log file keeps a record of every sudo command that survives journal rotation.",
+  "remediation": [
+    "Create a drop-in with `sudo visudo -f /etc/sudoers.d/90-hyprsec` containing:\n  Defaults use_pty\n  Defaults logfile=\"/var/log/sudo.log\"",
+    "Check it with `sudo visudo -c`."
+  ],
+  "fixSummary": "Writes /etc/sudoers.d/90-hyprsec (use_pty, logfile=/var/log/sudo.log) after validating it with visudo.",
+  "lynis": [],
+  "cis": ["Ensure sudo commands use pty", "Ensure sudo log file exists"]
+}

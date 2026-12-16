@@ -1,0 +1,15 @@
+{
+  "title": "IPv4 network stack hardening",
+  "category": "Network",
+  "severity": "medium",
+  "description": "Checks that the IPv4 stack ignores ICMP redirects and source-routed packets, does not send redirects, filters spoofed source addresses, logs martian packets, ignores broadcast pings and bogus ICMP errors, and uses SYN cookies.",
+  "rationale": "Accepting redirects or source routes lets anyone on your network reroute your traffic through themselves. Reverse-path filtering drops spoofed packets. A desktop is not a router, so it should never send redirects.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-ipv4.conf with:\n  net.ipv4.conf.all.accept_redirects = 0\n  net.ipv4.conf.default.accept_redirects = 0\n  net.ipv4.conf.all.secure_redirects = 0\n  net.ipv4.conf.default.secure_redirects = 0\n  net.ipv4.conf.all.send_redirects = 0\n  net.ipv4.conf.default.send_redirects = 0\n  net.ipv4.conf.all.accept_source_route = 0\n  net.ipv4.conf.default.accept_source_route = 0\n  net.ipv4.conf.all.rp_filter = 1\n  net.ipv4.conf.default.rp_filter = 1\n  net.ipv4.conf.all.log_martians = 1\n  net.ipv4.conf.default.log_martians = 1\n  net.ipv4.icmp_echo_ignore_broadcasts = 1\n  net.ipv4.icmp_ignore_bogus_error_responses = 1\n  net.ipv4.tcp_syncookies = 1",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-ipv4.conf`",
+    "If this machine routes traffic (VPN gateway, VM host with odd routing), strict rp_filter can drop legitimate packets; use 2 (loose) instead of 1."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-ipv4.conf and loads it.",
+  "lynis": ["KRNL-6000"],
+  "cis": ["Ensure ICMP redirects are not accepted", "Ensure secure ICMP redirects are not accepted", "Ensure packet redirect sending is disabled", "Ensure source routed packets are not accepted", "Ensure Reverse Path Filtering is enabled", "Ensure suspicious packets are logged", "Ensure broadcast ICMP requests are ignored", "Ensure bogus ICMP responses are ignored", "Ensure TCP SYN Cookies is enabled"]
+}

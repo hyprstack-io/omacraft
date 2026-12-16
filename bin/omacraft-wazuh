@@ -1,0 +1,393 @@
+#!/usr/bin/env bash
+# omacraft-wazuh — run Wazuh on this computer and connect it to REKTify.
+#
+#   omacraft-wazuh all        setup + agent + connect, in that order
+#   omacraft-wazuh setup      deploy a hardened single-node Wazuh manager in
+#                            Docker, bound to 127.0.0.1, with fresh passwords
+#   omacraft-wazuh agent      install the Wazuh agent on this computer (Arch,
+#                            x86_64) and enroll it with that manager
+#   omacraft-wazuh connect    give REKTify a read-only Wazuh API user
+#   omacraft-wazuh status     show what is set up and running
+#
+# Options: --dir DIR uses (or creates) the deployment in DIR instead of
+# ~/.local/share/rektify/wazuh. `setup --no-start` writes everything without
+# starting it, so you can read the configuration first. `connect --dir` also
+# works with a deployment you made yourself, as long as its .env has
+# API_PASSWORD; without one it asks for the Wazuh API admin password.
+#
+# Run as your normal user. It uses sudo only to install the agent and to set
+# vm.max_map_count, and Docker for everything else. Passwords are generated
+# here, kept in DIR/.env (mode 600), and never printed.
+set -euo pipefail
+
+WAZUH_VERSION=4.14.9
+AGENT_PKGVER=4.14.9-1
+AUR_COMMIT=724e75da1a0b001d45db7e9df582c7187d6def4e   # wazuh-agent PKGBUILD, reviewed 2026-10-27
+API=https://127.0.0.1:55000
+HUB_USER=rektify-hub
+OSSEC=/var/ossec
+NO_START=0
+WORK=
+
+DIR=${REKTIFY_WAZUH_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/rektify/wazuh}
+CONF_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/rektify
+HOST=$(hostnamectl hostname 2>/dev/null || hostname)
+
+say()  { printf '==> %s\n' "$*"; }
+die()  { printf 'omacraft-wazuh: %s\n' "$*" >&2; exit 1; }
+need() { local t; for t in "$@"; do command -v "$t" >/dev/null || die "$t is required (sudo pacman -S $(pkg_for "$t"))."; done; }
+pkg_for() { case $1 in secret-tool) echo libsecret ;; docker) echo "docker docker-compose" ;; *) echo "$1" ;; esac; }
+
+# The kit: compose file and config templates, installed by the rektify
+# package, or beside this script in a source checkout.
+kit_dir() {
+    local here
+    here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+    for d in "${REKTIFY_WAZUH_KIT:-}" /usr/share/omacraft/wazuh "$here/../packaging/wazuh"; do
+        [[ -n $d && -f $d/docker-compose.yml ]] && { (cd "$d" && pwd); return; }
+    done
+    die "can't find the Wazuh kit (expected /usr/share/omacraft/wazuh)."
+}
+
+env_value() { [[ -f $DIR/.env ]] && grep "^$1=" "$DIR/.env" | cut -d= -f2- || true; }
+compose() { docker compose --project-directory "$DIR" -f "$DIR/docker-compose.yml" "$@"; }
+
+# Wazuh's API wants 8-64 characters with upper, lower, digit and symbol; keep
+# to characters that need no quoting in YAML or .env.
+new_password() { printf '%sAa1.' "$(openssl rand -base64 40 | tr -dc 'A-Za-z0-9' | cut -c1-32)"; }
+
+api_code() { curl -sk -o /dev/null -w '%{http_code}' --max-time 5 "$API/" 2>/dev/null || true; }
+wait_for_api() {
+    local i
+    for i in $(seq 1 60); do
+        [[ $(api_code) == 401 ]] && return 0
+        sleep 5
+    done
+    die "the Wazuh API didn't come up on $API. See: docker compose --project-directory $DIR logs wazuh.manager"
+}
+
+check_docker() {
+    need docker
+    docker compose version >/dev/null 2>&1 || die "Docker Compose is required (sudo pacman -S docker-compose)."
+    docker info >/dev/null 2>&1 || die "can't talk to Docker. Start it (sudo systemctl enable --now docker.service) and make sure you're in the docker group (sudo usermod -aG docker $USER, then log in again)."
+}
+
+# -- setup --------------------------------------------------------------------
+
+render() {
+    # Substitutes @NAME@ from the environment; values can hold $ and /.
+    python3 -I - "$1" "$2" <<'PY'
+import os, re, sys
+src, dst = sys.argv[1:]
+text = open(src).read()
+def value(m):
+    name = m.group(1)
+    if name not in os.environ:
+        sys.exit(f"no value for @{name}@ in {src}")
+    return os.environ[name]
+text = re.sub(r"@([A-Za-z_]+)@", value, text)
+fd = os.open(dst, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+with os.fdopen(fd, "w") as f:
+    f.write(text)
+PY
+}
+
+bcrypt_hash() {
+    # The indexer's own tool, so the hash is exactly what OpenSearch expects.
+    # The password reaches the container through the environment, not argv.
+    PW=$1 docker run --rm -e PW --entrypoint bash "wazuh/wazuh-indexer:$WAZUH_VERSION" -c \
+        'JAVA_HOME=/usr/share/wazuh-indexer/jdk bash /usr/share/wazuh-indexer/plugins/opensearch-security/tools/hash.sh -p "$PW"' \
+        2>/dev/null | grep -E '^\$2[aby]\$' | tail -n 1
+}
+
+dashboard_cert() {
+    # Browser-facing cert from a CA that can only sign for localhost, so it is
+    # safe to trust system-wide (see the README).
+    local d=$DIR/config/dashboard_tls
+    mkdir -p "$d" && chmod 700 "$d"
+    (
+        cd "$d"
+        umask 077
+        if [[ ! -f ca.key ]]; then
+            openssl ecparam -name prime256v1 -genkey -noout -out ca.key
+            openssl req -x509 -new -key ca.key -sha256 -days 3650 -out ca.pem \
+                -subj "/O=Wazuh Local/CN=Wazuh Local Dashboard CA ($HOST)" \
+                -addext "basicConstraints=critical,CA:TRUE,pathlen:0" \
+                -addext "keyUsage=critical,keyCertSign,cRLSign" \
+                -addext "subjectKeyIdentifier=hash" \
+                -addext "nameConstraints=critical,permitted;DNS:localhost,permitted;IP:127.0.0.0/255.0.0.0,permitted;IP:::1/ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff"
+        fi
+        openssl ecparam -name prime256v1 -genkey -noout -out dashboard.key
+        openssl req -new -key dashboard.key -out dashboard.csr -subj "/O=Wazuh Local/CN=localhost"
+        openssl x509 -req -in dashboard.csr -CA ca.pem -CAkey ca.key -CAcreateserial -sha256 -days 397 \
+            -out dashboard.pem -extfile <(printf '%s\n' "basicConstraints=critical,CA:FALSE" \
+                "keyUsage=critical,digitalSignature" "extendedKeyUsage=serverAuth" \
+                "subjectAltName=DNS:localhost,IP:127.0.0.1,IP:::1" "subjectKeyIdentifier=hash" \
+                "authorityKeyIdentifier=keyid") 2>/dev/null
+        rm -f dashboard.csr
+        chmod 644 dashboard.pem ca.pem
+    )
+}
+
+cmd_setup() {
+    check_docker
+    need openssl curl python3
+    local kit
+    kit=$(kit_dir)
+    mkdir -p "$DIR" && chmod 700 "$DIR"
+
+    say "Copying the Wazuh $WAZUH_VERSION kit to $DIR"
+    cp -f "$kit/docker-compose.yml" "$kit/generate-indexer-certs.yml" "$DIR/"
+    mkdir -p "$DIR/config"/{wazuh_cluster,wazuh_dashboard,wazuh_indexer}
+    cp -f "$kit/config/certs.yml" "$DIR/config/"
+    cp -f "$kit/config/wazuh_cluster"/{wazuh_manager.conf,local_rules.xml,local_decoder.xml} "$DIR/config/wazuh_cluster/"
+    cp -f "$kit/config/wazuh_dashboard/opensearch_dashboards.yml" "$DIR/config/wazuh_dashboard/"
+    cp -f "$kit/config/wazuh_indexer/wazuh.indexer.yml" "$DIR/config/wazuh_indexer/"
+    HOME="$HOME" render "$kit/config/wazuh_cluster/agent.conf.in" "$DIR/config/wazuh_cluster/agent.conf"
+
+    if [[ ! -f $DIR/.env ]]; then
+        say "Generating passwords (kept in $DIR/.env)"
+        (
+            umask 077
+            {
+                echo "INDEXER_PASSWORD=$(new_password)"
+                echo "DASHBOARD_PASSWORD=$(new_password)"
+                echo "API_PASSWORD=$(new_password)"
+                echo "ENROLLMENT_PASSWORD=$(new_password)"
+            } > "$DIR/.env"
+        )
+    fi
+
+    if [[ ! -f $DIR/config/wazuh_indexer/internal_users.yml ]]; then
+        say "Hashing the indexer passwords (downloads the indexer image the first time)"
+        docker pull -q "wazuh/wazuh-indexer:$WAZUH_VERSION" >/dev/null
+        local -A hashes
+        hashes[admin]=$(bcrypt_hash "$(env_value INDEXER_PASSWORD)")
+        hashes[kibanaserver]=$(bcrypt_hash "$(env_value DASHBOARD_PASSWORD)")
+        # The demo users get passwords nobody knows.
+        for u in kibanaro logstash readall snapshotrestore; do hashes[$u]=$(bcrypt_hash "$(new_password)"); done
+        for u in "${!hashes[@]}"; do [[ -n ${hashes[$u]} ]] || die "couldn't hash the password for $u."; done
+        HASH_admin=${hashes[admin]} HASH_kibanaserver=${hashes[kibanaserver]} HASH_kibanaro=${hashes[kibanaro]} \
+        HASH_logstash=${hashes[logstash]} HASH_readall=${hashes[readall]} HASH_snapshotrestore=${hashes[snapshotrestore]} \
+            render "$kit/config/wazuh_indexer/internal_users.yml.in" "$DIR/config/wazuh_indexer/internal_users.yml"
+    fi
+    if [[ ! -f $DIR/config/wazuh_dashboard/wazuh.yml ]]; then
+        API_PASSWORD=$(env_value API_PASSWORD) \
+            render "$kit/config/wazuh_dashboard/wazuh.yml.in" "$DIR/config/wazuh_dashboard/wazuh.yml"
+    fi
+
+    if (( $(sysctl -n vm.max_map_count) < 262144 )); then
+        say "Raising vm.max_map_count for the indexer (sudo)"
+        echo "vm.max_map_count = 262144" | sudo install -m 644 /dev/stdin /etc/sysctl.d/90-rektify-wazuh.conf
+        sudo sysctl -q -w vm.max_map_count=262144
+    fi
+
+    # The generator leaves its output readable by root only, so remember it ran.
+    if [[ ! -f $DIR/.certs-generated ]]; then
+        say "Creating the certificates the Wazuh services use with each other"
+        docker compose --project-directory "$DIR" -f "$DIR/generate-indexer-certs.yml" run --rm generator >/dev/null
+        touch "$DIR/.certs-generated"
+    fi
+    [[ -f $DIR/config/dashboard_tls/dashboard.pem ]] || { say "Creating the dashboard's localhost certificate"; dashboard_cert; }
+
+    # The containers read these through bind mounts as their own users (not
+    # yours), so they have to be world-readable. $DIR itself is 0700, which
+    # keeps everyone else on this computer out of the secret ones.
+    find "$DIR/config" -path "$DIR/config/wazuh_indexer_ssl_certs" -prune -o -path "$DIR/config/dashboard_tls" -prune \
+        -o -type d -exec chmod 755 {} + -o -type f -exec chmod 644 {} +
+    chmod 644 "$DIR/docker-compose.yml" "$DIR/generate-indexer-certs.yml"
+    compose config --quiet || die "the generated docker-compose setup doesn't validate."
+    if [[ $NO_START == 1 ]]; then
+        say "Set up in $DIR without starting it (--no-start). Start it with: omacraft-wazuh setup"
+        return 0
+    fi
+    say "Starting Wazuh (the first start takes a few minutes)"
+    compose up -d
+    wait_for_api
+
+    say "Requiring the enrollment password for new agents"
+    env_value ENROLLMENT_PASSWORD | compose exec -T wazuh.manager sh -c \
+        'umask 027; cat > /var/ossec/etc/authd.pass && chown root:wazuh /var/ossec/etc/authd.pass && chmod 640 /var/ossec/etc/authd.pass'
+    compose restart wazuh.manager >/dev/null
+    wait_for_api
+    say "Wazuh is running. Dashboard: https://localhost:8443 (user admin, password INDEXER_PASSWORD in $DIR/.env)."
+}
+
+# -- agent --------------------------------------------------------------------
+
+cmd_agent() {
+    [[ -f $DIR/.env ]] || die "run 'omacraft-wazuh setup' first (no deployment in $DIR)."
+    [[ $(uname -m) == x86_64 ]] || die "the agent installer handles x86_64 only."
+    command -v pacman >/dev/null || die "the agent installer is for Arch. Elsewhere, follow https://documentation.wazuh.com/current/installation-guide/wazuh-agent/ with manager 127.0.0.1 and the ENROLLMENT_PASSWORD from $DIR/.env."
+    [[ -t 0 ]] || die "run this from a terminal: sudo needs to ask for your password."
+    need git curl makepkg python3 sha512sum
+    local kit enroll_pw official rpm_file work
+    kit=$(kit_dir)
+    enroll_pw=$(env_value ENROLLMENT_PASSWORD)
+    [[ -n $enroll_pw ]] || die "ENROLLMENT_PASSWORD is missing from $DIR/.env."
+    sudo -v
+
+    work=$(mktemp -d)
+    WORK=$work
+    trap 'rm -rf -- "$WORK"' EXIT
+
+    say "Fetching the AUR wazuh-agent PKGBUILD at reviewed commit $AUR_COMMIT"
+    git clone -q https://aur.archlinux.org/wazuh-agent.git "$work/pkg"
+    git -C "$work/pkg" checkout -q "$AUR_COMMIT"
+
+    say "Checking the PKGBUILD's checksum against Wazuh's official one"
+    official=$(curl -fsSL "https://packages.wazuh.com/4.x/checksums/wazuh/${AGENT_PKGVER%-*}/wazuh-agent-${AGENT_PKGVER}.x86_64.rpm.sha512" | awk '{print $1}')
+    [[ -n $official ]] && grep -q "sha512sums_x86_64=('$official')" "$work/pkg/PKGBUILD" \
+        || die "the PKGBUILD's checksum doesn't match packages.wazuh.com; not installing."
+
+    say "Building and installing wazuh-agent"
+    echo "options=(!debug)" >> "$work/pkg/PKGBUILD"
+    (cd "$work/pkg" && makepkg -si --noconfirm --needed)
+
+    # The AUR install hook chowns /var/ossec to the wazuh user, which would let
+    # that unprivileged user rewrite binaries that run as root. Put back the
+    # ownership the official RPM declares.
+    say "Restoring the official file ownership"
+    rpm_file=$work/wazuh-agent.rpm
+    curl -fsSL -o "$rpm_file" "https://packages.wazuh.com/4.x/yum/wazuh-agent-${AGENT_PKGVER}.x86_64.rpm"
+    echo "$official  $rpm_file" | sha512sum -c --quiet
+    python3 -I "$kit/rpm-perms.py" "$rpm_file" > "$work/perms.txt"
+    grep -q '^750 root root /var/ossec/bin$' "$work/perms.txt" || die "unexpected RPM metadata."
+    sudo bash -euo pipefail -s "$work/perms.txt" "$OSSEC" <<'ROOT'
+ossec=$2
+while read -r mode user group path; do
+    [[ $path == "$ossec"* && -e $path && ! -L $path ]] || continue
+    chown "$user:$group" "$path"
+    chmod "$mode" "$path"
+done < "$1"
+chown root:wazuh "$ossec/etc/ossec.conf" "$ossec/etc/client.keys" "$ossec/ruleset/sca/cis_arch_linux.yml"
+chmod 660 "$ossec/etc/ossec.conf"
+chmod 640 "$ossec/etc/client.keys" "$ossec/ruleset/sca/cis_arch_linux.yml"
+ROOT
+
+    say "Pointing the agent at the manager on 127.0.0.1"
+    sudo python3 -I - "$OSSEC/etc/ossec.conf" "$HOST" <<'PY'
+import re, sys
+path, name = sys.argv[1:]
+s = open(path).read()
+s = s.replace("<address>MANAGER_IP</address>", "<address>127.0.0.1</address>")
+if "<enrollment>" not in s:
+    s = s.replace("</client>", f"""  <enrollment>
+      <enabled>yes</enabled>
+      <agent_name>{name}</agent_name>
+      <authorization_pass_path>etc/authd.pass</authorization_pass_path>
+    </enrollment>
+  </client>""", 1)
+# Active response lets the manager run root commands here; keep it off.
+s = re.sub(r"(<active-response>\s*<disabled>)no(</disabled>)", r"\1yes\2", s)
+open(path, "w").write(s)
+PY
+    printf '%s\n' "$enroll_pw" | sudo install -o root -g wazuh -m 640 /dev/stdin "$OSSEC/etc/authd.pass"
+    unset enroll_pw
+
+    say "Starting the agent"
+    sudo systemctl daemon-reload
+    sudo systemctl enable --now wazuh-agent
+    sudo systemctl restart wazuh-agent
+    for _ in $(seq 1 30); do
+        if compose exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null | grep -q "Name: $HOST,.*Active"; then
+            say "Agent $HOST is enrolled and active."
+            return 0
+        fi
+        sleep 5
+    done
+    die "the agent isn't active yet. Check: sudo tail -50 $OSSEC/logs/ossec.log"
+}
+
+# -- connect ------------------------------------------------------------------
+
+cmd_connect() {
+    [[ $EUID -ne 0 ]] || die "run as your normal user: the keyring is per-user."
+    need curl jq openssl secret-tool
+    local admin_user=wazuh-wui admin_pw pin token hub_pw user_id role_id tmp
+    admin_pw=$(env_value API_PASSWORD)
+    if [[ -z $admin_pw ]]; then
+        [[ -t 0 ]] || die "no API_PASSWORD in $DIR/.env; run from a terminal to type it."
+        read -r -p "Wazuh API admin user [wazuh-wui]: " admin_user
+        admin_user=${admin_user:-wazuh-wui}
+        read -r -s -p "Password for $admin_user: " admin_pw
+        echo
+    fi
+
+    # The API's certificate is self-signed: pin its public key on first use
+    # (it's on loopback, so nobody can sit in between) and insist on it from here on.
+    pin=$(openssl s_client -connect 127.0.0.1:55000 </dev/null 2>/dev/null \
+        | openssl x509 -pubkey -noout 2>/dev/null | openssl pkey -pubin -outform der 2>/dev/null \
+        | openssl dgst -sha256 -binary | openssl enc -base64)
+    [[ -n $pin && $(api_code) == 401 ]] || die "can't reach the Wazuh API at $API. Is the manager running with port 55000 on 127.0.0.1?"
+    local curl_=(curl -sS --fail-with-body -k --pinnedpubkey "sha256//$pin" --max-time 20)
+
+    # Passwords go to curl on stdin, never on its command line.
+    token=$(printf 'user = "%s:%s"\n' "$admin_user" "$admin_pw" \
+        | "${curl_[@]}" -K - -X POST "$API/security/user/authenticate?raw=true") \
+        || die "the Wazuh API refused $admin_user's password."
+    unset admin_pw
+    api() { "${curl_[@]}" -H "Authorization: Bearer $token" -H 'Content-Type: application/json' "$@"; }
+
+    hub_pw=$(new_password)
+    user_id=$(api "$API/security/users?search=$HUB_USER" \
+        | jq -r --arg u "$HUB_USER" '.data.affected_items[] | select(.username == $u) | .id')
+    if [[ -n $user_id ]]; then
+        say "$HUB_USER exists; giving it a new password"
+        jq -n --arg p "$hub_pw" '{password: $p}' | api -X PUT "$API/security/users/$user_id" -d @- >/dev/null
+    else
+        say "Creating the read-only API user $HUB_USER"
+        user_id=$(jq -n --arg u "$HUB_USER" --arg p "$hub_pw" '{username: $u, password: $p}' \
+            | api -X POST "$API/security/users" -d @- | jq -r '.data.affected_items[0].id')
+    fi
+    role_id=$(api "$API/security/roles?search=readonly" | jq -r '.data.affected_items[] | select(.name == "readonly") | .id')
+    [[ -n $role_id ]] || die "Wazuh's built-in readonly role is missing."
+    api -X POST "$API/security/users/$user_id/roles?role_ids=$role_id" >/dev/null || true
+
+    printf 'user = "%s:%s"\n' "$HUB_USER" "$hub_pw" \
+        | "${curl_[@]}" -K - -X POST "$API/security/user/authenticate?raw=true" >/dev/null \
+        || die "$HUB_USER can't log in; nothing was saved."
+
+    say "Saving its password in your keyring (service rektify, account wazuh-api)"
+    printf '%s' "$hub_pw" | secret-tool store --label="Wazuh API (REKTify)" service rektify account wazuh-api
+    unset hub_pw token
+
+    mkdir -p "$CONF_DIR" && chmod 700 "$CONF_DIR"
+    tmp=$(mktemp "$CONF_DIR/.wazuh.json.XXXXXX")
+    jq -n --arg url "$API" --arg user "$HUB_USER" --arg agent "$HOST" --arg pin "sha256//$pin" \
+        '{url: $url, user: $user, agent: $agent, pin: $pin}' > "$tmp"
+    chmod 600 "$tmp" && mv -f "$tmp" "$CONF_DIR/wazuh.json"
+    say "REKTify is connected. Open it and press R to read Wazuh's results."
+}
+
+# -- status -------------------------------------------------------------------
+
+cmd_status() {
+    echo "Deployment:  $DIR $([[ -f $DIR/.env ]] && echo '(set up)' || echo '(not set up)')"
+    if [[ -f $DIR/docker-compose.yml ]] && docker info >/dev/null 2>&1; then
+        compose ps --format '  {{.Service}}: {{.Status}}' 2>/dev/null || true
+    fi
+    echo "API:         $API $([[ $(api_code) == 401 ]] && echo '(answering)' || echo '(not answering)')"
+    echo "Agent:       $(systemctl is-active wazuh-agent 2>/dev/null || echo 'not installed')"
+    echo "REKTify:     $([[ -f $CONF_DIR/wazuh.json ]] && echo "connected ($CONF_DIR/wazuh.json)" || echo 'not connected (omacraft-wazuh connect)')"
+}
+
+cmd=${1:-}
+shift || true
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        --dir) DIR=$(realpath -m -- "${2:?--dir needs a directory}"); shift 2 ;;
+        --no-start) NO_START=1; shift ;;
+        *) die "unknown option: $1" ;;
+    esac
+done
+[[ $EUID -ne 0 ]] || die "run as your normal user, not root; it asks for sudo when it needs it."
+
+case $cmd in
+    setup)   cmd_setup ;;
+    agent)   cmd_agent ;;
+    connect) cmd_connect ;;
+    all)     cmd_setup; cmd_agent; cmd_connect ;;
+    status)  cmd_status ;;
+    *) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; [[ -z $cmd ]] && exit 0 || exit 64 ;;
+esac

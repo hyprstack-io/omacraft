@@ -1,0 +1,14 @@
+{
+  "title": "Repeated failed logins lock the account",
+  "category": "Accounts",
+  "severity": "low",
+  "description": "Checks that pam_faillock is in /etc/pam.d/system-auth and locks after 1 to 10 failures.",
+  "rationale": "Without a lockout, someone at the keyboard or the lock screen can guess passwords as fast as they can type or script.",
+  "remediation": [
+    "Make sure /etc/pam.d/system-auth contains pam_faillock.so lines (Arch's default does).",
+    "Set the limit in /etc/security/faillock.conf: `deny = 5` and `unlock_time = 600`. If system-auth passes `deny=` on the pam_faillock lines, those values win, so change them there too.",
+    "If you lock yourself out, wait for unlock_time or run `faillock --user USER --reset` as root."
+  ],
+  "lynis": [],
+  "cis": ["Ensure lockout for failed password attempts is configured"]
+}

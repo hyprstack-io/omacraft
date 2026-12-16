@@ -12,7 +12,8 @@ copied, and the project is credited because OmaCraft owes it the idea.
 | Work | Author | Licence | What OmaCraft uses | Where |
 | --- | --- | --- | --- | --- |
 | [Omacut](https://github.com/omacom/omacut) | David Heinemeier Hansson | MIT | The theme watcher, the portal file picker and its interface, adapted | `src/theme.cpp`, `src/palette.cpp`, `src/portalfilepicker.*`, `src/filepicker.h` |
-| REKTify 2 | apxlnx | GPL-3.0-or-later; the copies in OmaCraft also licensed MIT by their author | REKTify's whole window and its unprivileged backend, for the REKTify page, copied by `bin/sync-rektify` (its theme watcher is Omacut's, above). The rektify package's root helper, checks and link scanner are not included; OmaCraft runs them as separate programs | `src/rektify/` (see its `LICENSE.md`); the beetle-R mark in `plugins/omacraft.rektify/BarWidget.qml` |
+| REKTify 2 | apxlnx | GPL-3.0-or-later as a standalone app; all of it licensed to OmaCraft under MIT by its author | REKTify's whole window, its backend, the administrator helper and its checks, and the vendored link scanner, now OmaCraft's own code (its theme watcher is Omacut's, above) | `src/rektify/` (see its `LICENSE.md`), `packaging/helpers/rektify/`; the beetle-R mark in `plugins/omacraft.rektify/BarWidget.qml` |
+| wazuh-docker v4.14.9 | Wazuh Inc. | GPL-2.0 | The compose file, certificate generator and config templates `omacraft-wazuh` deploys, as data files Docker runs (nothing in OmaCraft links to them), with REKTify's hardening: ports bound to 127.0.0.1, the indexer on an internal network, passwords from `.env`, read-only mounts | `packaging/wazuh/` (installed to `/usr/share/omacraft/wazuh/`, with its `LICENSE`) |
 | [Omarchy](https://github.com/omacom/omarchy) | David Heinemeier Hansson | MIT | The Plymouth boot theme the HyprStack boot animation and omascii's boot script and dialogue assets are adapted from; the plugin, bar and theme interfaces every plugin follows | `plymouth/hyprstack-boot`, `plugins/omacraft.omascii/assets` |
 | [Omarchy](https://github.com/omacom/omarchy) lock screen | David Heinemeier Hansson | MIT | The lock service and fingerprint model, kept unchanged apart from lines marked `omacraft:`; the password field's behaviour in the scene; how the login theme picks a session and logs in | `plugins/omacraft.lock/Service.qml`, `plugins/omacraft.lock/FingerprintModel.js`, `plugins/omacraft.lock/LockScene.qml`, `packaging/login/Main.qml` |
 | [Omarchy](https://github.com/omacom/omarchy) `ScreenMoveRemap` | David Heinemeier Hansson | MIT | The guard that re-places the bar and background when a monitor moves (undocking), kept after Omarchy's 2026-11-02 update removed it from its shell | `plugins/omacraft.bar/ScreenMoveRemap.qml`, `plugins/omacraft.studio/ScreenMoveRemap.qml` |
@@ -71,9 +72,10 @@ of their code is in this repository or the package.
 
 ### GPL-3.0
 
-OmaCraft isn't under the GPL, and no code is in it under the GPL only: REKTify's
-window in `src/rektify/` is GPL-3.0-or-later in REKTify, and its author licenses
-the copies in OmaCraft under MIT too. These projects are
+OmaCraft isn't under the GPL. REKTify, GPL-3.0-or-later as a standalone app,
+is licensed to OmaCraft under MIT by its author. The Wazuh kit in
+`packaging/wazuh/` stays GPL-2.0: it is shipped with its
+licence, as data that Docker runs, not as part of OmaCraft's program. These projects are
 under GPL-3.0 and we're glad of them: Burn My Windows (Simon Schneegans), JaKooLit
 Hyprland-Dots (JaKooLit) and HyDE (HyDE Project) inspired parts of OmaCraft, each
 written anew; PyQt6 (Riverbank Computing) and archiso (Arch Linux contributors,

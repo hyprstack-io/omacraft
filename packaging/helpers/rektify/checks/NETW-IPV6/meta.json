@@ -1,0 +1,14 @@
+{
+  "title": "IPv6 ignores redirects and source routes",
+  "category": "Network",
+  "severity": "low",
+  "description": "Checks that IPv6 does not accept ICMP redirects or source-routed packets.",
+  "rationale": "The same rerouting attacks as on IPv4 apply to IPv6, and IPv6 is often forgotten. Router advertisements are left alone, since most networks need them for addressing.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-ipv6.conf with:\n  net.ipv6.conf.all.accept_redirects = 0\n  net.ipv6.conf.default.accept_redirects = 0\n  net.ipv6.conf.all.accept_source_route = 0\n  net.ipv6.conf.default.accept_source_route = 0",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-ipv6.conf`"
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-ipv6.conf and loads it.",
+  "lynis": ["KRNL-6000"],
+  "cis": ["Ensure IPv6 redirects are not accepted"]
+}

@@ -1,0 +1,15 @@
+{
+  "title": "CPU microcode updates are installed",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that the microcode package matching the CPU vendor (intel-ucode or amd-ucode) is installed.",
+  "rationale": "Many CPU vulnerability fixes ship only as microcode. Without the package, the firmware's possibly years-old microcode is all that runs.",
+  "remediation": [
+    "Install the package for your CPU: `sudo pacman -S intel-ucode` or `sudo pacman -S amd-ucode`.",
+    "Regenerate boot images so the microcode loads early: `sudo limine-update` on Omarchy/Limine, or `sudo mkinitcpio -P` with the `microcode` hook, or `sudo grub-mkconfig -o /boot/grub/grub.cfg` with GRUB.",
+    "Reboot, then check `journalctl -k | grep microcode`."
+  ],
+  "fixSummary": "Installs the matching microcode package with pacman and regenerates boot images (limine-update when present, otherwise mkinitcpio -P). Takes effect after a reboot.",
+  "lynis": [],
+  "cis": []
+}

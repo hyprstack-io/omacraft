@@ -1,5 +1,3 @@
-// Copied from REKTify (src/hub.cpp) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #include "rk_hub.h"
 
 #include <QCryptographicHash>
@@ -414,12 +412,12 @@ void Hub::setNetwork(Network *network, PortScanner *scanner) {
 QString Hub::installWazuh() {
     if (m_wazuhInstall.isActive())
         return "Wazuh is already being set up in a terminal window.";
-    QString tool = QStandardPaths::findExecutable("rektify-wazuh");
-    const QString local = QCoreApplication::applicationDirPath() + "/../bin/rektify-wazuh";
+    QString tool = QStandardPaths::findExecutable("omacraft-wazuh");
+    const QString local = QCoreApplication::applicationDirPath() + "/../bin/omacraft-wazuh";
     if (QCoreApplication::applicationDirPath() != "/usr/bin" && QFileInfo(local).isExecutable())
         tool = QFileInfo(local).canonicalFilePath();
     if (tool.isEmpty())
-        return "rektify-wazuh is missing; reinstall the rektify package.";
+        return "omacraft-wazuh is missing; reinstall OmaCraft.";
 
     // The script is fixed text; the tool's path reaches it as $1, never
     // spliced into the shell code.
@@ -448,7 +446,7 @@ QString Hub::installWazuh() {
             args = {"--"};
         else
             args = {"-e"};
-        args << "sh" << "-c" << script << "rektify-wazuh-setup" << tool;
+        args << "sh" << "-c" << script << "omacraft-wazuh-setup" << tool;
         if (!QProcess::startDetached(path, args))
             continue;
         m_wazuhInstallTicks = 0;
@@ -457,7 +455,7 @@ QString Hub::installWazuh() {
         emit changed();
         return {};
     }
-    return "No terminal found to run the setup in. Run rektify-wazuh all yourself.";
+    return "No terminal found to run the setup in. Run omacraft-wazuh all yourself.";
 }
 
 void Hub::markReviewed(const QString &key) {

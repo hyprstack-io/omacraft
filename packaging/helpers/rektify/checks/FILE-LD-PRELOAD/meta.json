@@ -1,0 +1,14 @@
+{
+  "title": "No library is injected into every program",
+  "category": "Integrity",
+  "severity": "high",
+  "description": "Checks that /etc/ld.so.preload is absent or empty, and lists which package each library in it comes from if not.",
+  "rationale": "Every program the dynamic linker starts, including sudo, sshd, and login, loads the libraries named in /etc/ld.so.preload first. That makes it the favorite hiding place of userland rootkits (Azazel, Jynx, the Kinsing and Symbiote malware): the library can hide files and processes from ls and ps, log passwords, and give its owner a backdoor. A normal Arch system has no such file.",
+  "remediation": [
+    "Look at what it loads: `cat /etc/ld.so.preload` and `pacman -Qo LIBRARY` for each entry.",
+    "If you didn't put it there, assume the system is compromised: disconnect it from the network, copy the library for analysis, and reinstall from trusted media rather than trying to clean it.",
+    "If it's something you installed deliberately (a memory allocator such as libhardened_malloc, for example), keep it and note it here."
+  ],
+  "lynis": [],
+  "cis": []
+}

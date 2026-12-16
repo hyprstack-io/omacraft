@@ -1,0 +1,36 @@
+<!-- Local decoders -->
+
+<!--
+  pacman (/var/log/pacman.log)
+  [2026-10-27T18:57:05-0400] [ALPM] installed wazuh-agent (4.14.9-1)
+  [2026-10-27T18:57:05-0400] [ALPM] upgraded linux (6.17.1-1 -> 6.17.2-1)
+  [2026-10-27T18:56:53-0400] [PACMAN] Running 'pacman -U wazuh-agent-4.14.9-1-x86_64.pkg.tar.zst'
+
+  Notes from testing with wazuh-logtest:
+  - children share one name ("sibling decoders") so each is tried in turn;
+    with distinct names only the first child is ever attempted
+  - child regexes run on the text after the parent prematch: no ^ anchor,
+    no "[ALPM]" prefix
+  - the ruleset XML parser does not unescape &apos;, so quotes are \x27
+-->
+<decoder name="pacman">
+  <prematch type="pcre2">^\[\d{4}-\d\d-\d\dT[\d:]+[+-]\d{4}\] \[(?:ALPM|PACMAN|ALPM-SCRIPTLET)\] </prematch>
+</decoder>
+
+<decoder name="pacman-fields">
+  <parent>pacman</parent>
+  <regex type="pcre2">(installed|removed|upgraded|downgraded|reinstalled) (\S+) \((.+)\)$</regex>
+  <order>pacman.action, pacman.package, pacman.version</order>
+</decoder>
+
+<decoder name="pacman-fields">
+  <parent>pacman</parent>
+  <regex type="pcre2">Running \x27(.+)\x27$</regex>
+  <order>pacman.command</order>
+</decoder>
+
+<decoder name="pacman-fields">
+  <parent>pacman</parent>
+  <regex type="pcre2">(warning|error): (.+)$</regex>
+  <order>pacman.severity, pacman.message</order>
+</decoder>

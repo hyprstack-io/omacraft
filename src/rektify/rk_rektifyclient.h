@@ -1,5 +1,3 @@
-// Copied from REKTify (src/rektifyclient.h) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #pragma once
 
 #include <QJsonObject>
@@ -30,7 +28,7 @@ class RektifyClient : public QObject {
 public:
     // libDir holds server.cjs; empty means search REKTIFY_LIB_DIR, then
     // ~/.config/rektify/hub.json's "rektifyLibDir", then the source tree's
-    // scanner/ when running from a build, then /usr/lib/rektify/scanner.
+    // packaging/helpers/rektify/scanner in a checkout, then /usr/lib/omacraft/rektify/scanner.
     explicit RektifyClient(const QString &libDir = {}, QObject *parent = nullptr);
     ~RektifyClient() override;
 

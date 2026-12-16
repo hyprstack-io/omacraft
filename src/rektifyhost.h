@@ -17,18 +17,18 @@ class RektifyPortalFilePicker;
 class RektifyTheme;
 
 // The REKTify page's whole app: REKTify's own RektifyView.qml (copied into
-// src/rektify/ by bin/sync-rektify), shown in this item.
+// src/rektify/), shown in this item.
 //
 // REKTify's QML talks to seven objects by name: theme, backend, hub, network,
 // scanner, isolation and report (the system and network report). OmaCraft already has a `theme`, so they aren't
 // added to the root context: the view gets a child context of its own where
 // those names mean REKTify's objects, and OmaCraft's pages keep theirs.
 //
-// Nothing runs as root here. Audits and fixes go through the rektify
-// package's helper (/usr/lib/rektify/rektify-helper) with pkexec, under
-// REKTify's own polkit policy, which names that exact path; links and email
-// headers go to the package's scanner on 127.0.0.1. Without the package
-// installed, the page says so and nothing starts. The objects are made the
+// Nothing runs as root here. Audits, fixes and the network section's system
+// changes go through REKTify's helper (/usr/lib/omacraft/rektify/rektify-helper)
+// with pkexec, under OmaCraft's polkit action for that exact path; links and
+// email headers go to the scanner on 127.0.0.1. Without the helper installed
+// (a build that hasn't been installed yet), the page says so and nothing starts. The objects are made the
 // first time the page opens, so OmaCraft's launch doesn't pay for them.
 class RektifyHost : public QQuickItem {
     Q_OBJECT
@@ -44,8 +44,8 @@ public:
     explicit RektifyHost(QQuickItem *parent = nullptr);
     ~RektifyHost() override;
 
-    static constexpr const char *kLibDir = "/usr/lib/rektify";
-    // Where the rektify package keeps its helper and checks. Tests point it
+    static constexpr const char *kLibDir = "/usr/lib/omacraft/rektify";
+    // Where OmaCraft installs REKTify's helper and checks. Tests point it
     // at a fake; OmaCraft always uses the package's, under REKTify's policy.
     static void setLibDirForTests(const QString &dir);
 

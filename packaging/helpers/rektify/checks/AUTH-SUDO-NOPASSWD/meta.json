@@ -1,0 +1,14 @@
+{
+  "title": "sudo does not grant passwordless root",
+  "category": "Accounts",
+  "severity": "high",
+  "description": "Looks in /etc/sudoers and /etc/sudoers.d for rules that allow running any command as root without a password (NOPASSWD: ALL).",
+  "rationale": "With passwordless sudo, any program you run, including a malicious npm package or browser exploit, becomes root without asking. Rules for one specific command are fine and are not flagged.",
+  "remediation": [
+    "Open the file named in the evidence with `sudo visudo -f FILE` (never a plain editor: visudo checks syntax so you cannot lock yourself out of sudo).",
+    "Remove `NOPASSWD:` from the rule, or narrow it to the exact commands that need it, e.g. `%wheel ALL=(root) NOPASSWD: /usr/bin/systemctl restart foo.service`.",
+    "Test in a new terminal with `sudo -k; sudo true` before closing the editor terminal."
+  ],
+  "lynis": [],
+  "cis": ["Ensure re-authentication for privilege escalation is not disabled globally"]
+}

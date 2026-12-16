@@ -1,0 +1,22 @@
+{
+  "title": "SSH server hardening options",
+  "category": "SSH",
+  "severity": "medium",
+  "description": "Checks the effective sshd settings for X11Forwarding, MaxAuthTries, PermitEmptyPasswords, LogLevel, and LoginGraceTime, and that MaxStartups throttles unauthenticated connections (10:30:60 or stricter).",
+  "rationale": "X11 forwarding lets a compromised server spy on your desktop. A low MaxAuthTries and LoginGraceTime slow down guessing and stop idle half-open logins from piling up. VERBOSE logging records which key was used for each login.",
+  "remediation": [
+    "Create /etc/ssh/sshd_config.d/05-hyprsec-options.conf containing:\n  X11Forwarding no\n  MaxAuthTries 3\n  PermitEmptyPasswords no\n  LogLevel VERBOSE\n  LoginGraceTime 30",
+    "Validate and apply: `sudo sshd -t && sudo systemctl reload sshd`."
+  ],
+  "fixSummary": "Writes /etc/ssh/sshd_config.d/05-hyprsec-options.conf (X11Forwarding no, MaxAuthTries 3, PermitEmptyPasswords no, LogLevel VERBOSE, LoginGraceTime 30, MaxStartups 10:30:60), validates it, and reloads sshd.",
+  "lynis": [
+    "SSH-7408"
+  ],
+  "cis": [
+    "Ensure SSH X11 forwarding is disabled",
+    "Ensure SSH MaxAuthTries is set to 4 or less",
+    "Ensure SSH PermitEmptyPasswords is disabled",
+    "Ensure SSH LogLevel is appropriate",
+    "Ensure SSH LoginGraceTime is set to one minute or less"
+  ]
+}

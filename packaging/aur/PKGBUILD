@@ -1,6 +1,6 @@
 # Maintainer: HyprStack.io <159516417+hyprstack-io@users.noreply.github.com>
 pkgname=omacraft
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc='One home for the Omarchy shell plugins, Dotfile Generator and the OmaBuilds ISO builder'
 arch=('x86_64' 'aarch64')
@@ -9,7 +9,8 @@ license=('MIT' 'Apache-2.0')
 depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'qt6-svg' 'qt6-imageformats' 'qt6-webengine' 'layer-shell-qt'
          'hyprland>=0.53' 'quickshell' 'ttf-jetbrains-mono-nerd' 'xdg-desktop-portal' 'polkit'
          'python' 'python-pillow' 'nodejs' 'jq' 'curl' 'git' 'fontconfig' 'zstd' 'unzip'
-         'inotify-tools' 'libnotify' 'gtk3' 'xdg-utils' 'util-linux' 'coreutils' 'pacman' 'libarchive' 'glib2')
+         'inotify-tools' 'libnotify' 'gtk3' 'xdg-utils' 'util-linux' 'coreutils' 'pacman' 'libarchive' 'glib2'
+         'bash' 'gawk' 'sed' 'grep' 'findutils' 'iproute2' 'kmod' 'procps-ng')
 optdepends=('omarchy: the Omarchy 4 shell every plugin runs in; plain Hyprland can run the app but not the plugins'
             'archiso: building ISOs in OmaBuilds'
             'squashfs-tools: building ISOs in OmaBuilds'
@@ -26,7 +27,25 @@ optdepends=('omarchy: the Omarchy 4 shell every plugin runs in; plain Hyprland c
             'swaync: notifications styled in ROFIoma'
             'python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window'
             'alienflare: the keyboard lights on Alienware laptops'
-            'rektify: the REKTify page (its administrator helper, checks and link scanner)')
+            'lynis: REKTify runs a full Lynis audit alongside its own checks'
+            'arch-audit: REKTify lists installed packages with known vulnerabilities'
+            'pacman-contrib: REKTify counts pending updates with checkupdates'
+            'ufw: the firewall REKTify'"'"'s automated firewall fix sets up'
+            'rkhunter: REKTify scans for rootkits and changed system binaries'
+            'libsecret: REKTify reads the Wazuh API password from your keyring'
+            'docker: running Wazuh on this computer (omacraft-wazuh)'
+            'docker-compose: running Wazuh on this computer (omacraft-wazuh)'
+            'tcpdump: packet capture in REKTify → Network → Traffic'
+            'nmap: REKTify'"'"'s port scans, audit presets and new-device watch'
+            'firejail: running apps in the sandboxes REKTify generates'
+            'bubblewrap: running apps in the sandboxes REKTify generates'
+            'apparmor: loading the AppArmor profiles REKTify generates'
+            'suricata: network intrusion detection in REKTify → Network → IDS (AUR)'
+            'tor: REKTify'"'"'s Privacy guide routes apps through Tor'
+            'torsocks: running one app through Tor (Privacy guide)'
+            'proxychains-ng: proxychains4 through Tor (Privacy guide)'
+            'nyx: watching Tor'"'"'s circuits (Privacy guide)'
+            'torbrowser-launcher: Tor Browser (Privacy guide)')
 makedepends=('gcc' 'make' 'rsync' 'git')
 options=('!debug')
 install=omacraft.install

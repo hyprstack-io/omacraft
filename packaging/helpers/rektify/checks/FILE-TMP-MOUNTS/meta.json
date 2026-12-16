@@ -1,0 +1,13 @@
+{
+  "title": "/tmp and /dev/shm block device files and setuid",
+  "category": "Files",
+  "severity": "low",
+  "description": "Checks that /tmp and /dev/shm are separate mounts with the nodev and nosuid options.",
+  "rationale": "Everyone can write to these directories. nosuid stops a planted setuid program there from gaining privileges, and nodev stops planted device nodes from giving raw hardware access.",
+  "remediation": [
+    "Arch mounts /tmp through systemd's tmp.mount with these options. If /tmp is not a separate mount, check that it isn't masked: `systemctl status tmp.mount`, and `sudo systemctl unmask tmp.mount` if it is, then reboot.",
+    "If /etc/fstab mounts /tmp or /dev/shm itself, add `nodev,nosuid` to the options column of that line, then reboot."
+  ],
+  "lynis": ["FILE-6310"],
+  "cis": ["Ensure /tmp is a separate partition", "Ensure nodev option set on /tmp partition", "Ensure nosuid option set on /tmp partition", "Ensure nodev option set on /dev/shm partition", "Ensure nosuid option set on /dev/shm partition"]
+}

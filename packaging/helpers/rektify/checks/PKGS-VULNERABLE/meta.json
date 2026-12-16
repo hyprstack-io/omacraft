@@ -1,0 +1,15 @@
+{
+  "title": "No installed package has a fixed vulnerability waiting",
+  "category": "Packages",
+  "severity": "high",
+  "description": "Runs arch-audit -u to list installed packages with known vulnerabilities that an update already fixes.",
+  "rationale": "These are vulnerabilities with public advisories and a fix already in the repositories, which is exactly what attackers scan for.",
+  "remediation": [
+    "Upgrade: `omarchy-update` on Omarchy, otherwise `sudo pacman -Syu`.",
+    "Restart the affected programs (or reboot) so the fixed versions are what is running.",
+    "Run `arch-audit` without -u to also see vulnerabilities that have no fix yet; for those, consider whether you need the package."
+  ],
+  "lynis": ["PKGS-7322"],
+  "cis": ["Ensure updates, patches, and additional security software are installed"],
+  "timeout": 90
+}

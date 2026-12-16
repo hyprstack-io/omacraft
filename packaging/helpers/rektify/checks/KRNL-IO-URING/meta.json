@@ -1,0 +1,16 @@
+{
+  "title": "Unprivileged programs cannot use io_uring",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that kernel.io_uring_disabled is 1 (only root and members of kernel.io_uring_group may create io_uring instances) or 2 (no one may).",
+  "rationale": "io_uring is one of the kernel's largest and fastest-changing interfaces and has been behind a long run of privilege-escalation bugs; Google reported that 60% of the kernel exploits submitted to its bug bounty in 2022 used it, and disabled it on ChromeOS, Android, and its servers. It also lets a program do file and network I/O without the system calls that seccomp filters and audit rules watch. Ordinary desktop programs fall back to normal I/O when it is unavailable.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-io-uring.conf containing `kernel.io_uring_disabled = 1`",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-io-uring.conf`",
+    "To let one program keep using it, create a group, add its user, and set `kernel.io_uring_group` to that group's ID."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-io-uring.conf (io_uring_disabled = 1) and loads it.",
+  "fixCaution": "Software that requires io_uring and has no fallback (some database engines, high-performance storage tools, QEMU with aio=io_uring) will fail to start as a normal user.",
+  "lynis": [],
+  "cis": []
+}

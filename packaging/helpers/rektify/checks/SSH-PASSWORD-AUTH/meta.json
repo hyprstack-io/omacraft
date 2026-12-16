@@ -1,0 +1,17 @@
+{
+  "title": "SSH only accepts keys, not passwords",
+  "category": "SSH",
+  "severity": "medium",
+  "description": "Checks that the OpenSSH server has PasswordAuthentication and KbdInteractiveAuthentication turned off.",
+  "rationale": "Any SSH server reachable from the internet gets thousands of password guesses a day. Key-only login makes guessing pointless.",
+  "remediation": [
+    "On the computer you connect from, create a key if you don't have one: `ssh-keygen -t ed25519`, then copy it here: `ssh-copy-id USER@THIS-HOST`.",
+    "Confirm you can log in with the key alone: `ssh -o PasswordAuthentication=no USER@THIS-HOST`.",
+    "Create /etc/ssh/sshd_config.d/05-hyprsec-passwords.conf containing:\n  PasswordAuthentication no\n  KbdInteractiveAuthentication no",
+    "Validate and apply: `sudo sshd -t && sudo systemctl reload sshd`. Keep your current session open until a new key login works."
+  ],
+  "fixSummary": "Writes /etc/ssh/sshd_config.d/05-hyprsec-passwords.conf turning off password and keyboard-interactive login, validates it, and reloads sshd. Refuses to run if no user on this machine has an authorized SSH key.",
+  "fixCaution": "Remote logins with a password will stop working. Make sure your SSH key works first.",
+  "lynis": ["SSH-7408"],
+  "cis": ["Ensure SSH PasswordAuthentication is disabled"]
+}

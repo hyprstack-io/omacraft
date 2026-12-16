@@ -1,5 +1,3 @@
-// Copied from REKTify (src/wazuhsource.cpp) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 #include "rk_wazuhsource.h"
 
 #include <QFile>
@@ -41,8 +39,8 @@ WazuhSource::WazuhSource(const QString &configPath, QObject *parent)
 bool WazuhSource::loadConfig() {
     QFile file(m_configPath);
     if (!file.exists()) {
-        m_error = QString("Not set up. In a terminal, run `rektify-wazuh all` to run Wazuh on this computer "
-                          "and connect it, or `rektify-wazuh connect` for a Wazuh you already run (it writes %1).")
+        m_error = QString("Not set up. In a terminal, run `omacraft-wazuh all` to run Wazuh on this computer "
+                          "and connect it, or `omacraft-wazuh connect` for a Wazuh you already run (it writes %1).")
                       .arg(m_configPath);
         return false;
     }
@@ -63,7 +61,7 @@ bool WazuhSource::loadConfig() {
         return false;
     }
     if (m_user.isEmpty() || m_agent.isEmpty() || !m_pin.startsWith("sha256//")) {
-        m_error = QString("%1 is missing url, user, agent or pin. Run `rektify-wazuh connect` again.").arg(m_configPath);
+        m_error = QString("%1 is missing url, user, agent or pin. Run `omacraft-wazuh connect` again.").arg(m_configPath);
         return false;
     }
     m_error.clear();
@@ -105,7 +103,7 @@ void WazuhSource::lookupPassword(const QString &service, int generation) {
                 return;
             }
             fail("The Wazuh API password isn't in your keyring (service rektify, account wazuh-api). Run "
-                 "`rektify-wazuh connect`, and make sure the keyring is unlocked.");
+                 "`omacraft-wazuh connect`, and make sure the keyring is unlocked.");
             return;
         }
         authenticate(password);
@@ -136,7 +134,7 @@ void WazuhSource::authenticate(QByteArray password) {
             [this](const QByteArray &agents) {
                 m_agentId = Sources::parseAgentId(agents, m_agent);
                 if (m_agentId.isEmpty()) {
-                    fail(QString("Wazuh has no agent named \"%1\". Enroll this computer (`rektify-wazuh agent`) or "
+                    fail(QString("Wazuh has no agent named \"%1\". Enroll this computer (`omacraft-wazuh agent`) or "
                                  "set \"agent\" in %2.").arg(m_agent, m_configPath));
                     return;
                 }
@@ -197,11 +195,11 @@ void WazuhSource::request(QNetworkReply *reply, Handler done) {
             QString detail = reply->errorString();
             if (!reply->sslConfiguration().peerCertificate().isNull() && !pinMatches(reply))
                 detail = "the API's certificate doesn't match the pinned key. If you regenerated the Wazuh "
-                         "certificates, run `rektify-wazuh connect` again.";
+                         "certificates, run `omacraft-wazuh connect` again.";
             else if (status == 401)
-                detail = "the hub's API user was rejected. Run `rektify-wazuh connect` to reset it.";
+                detail = "the hub's API user was rejected. Run `omacraft-wazuh connect` to reset it.";
             else if (reply->error() == QNetworkReply::ConnectionRefusedError)
-                detail = "nothing is listening. Is Wazuh running (`rektify-wazuh status`) with port "
+                detail = "nothing is listening. Is Wazuh running (`omacraft-wazuh status`) with port "
                          "55000 published on 127.0.0.1?";
             fail("Couldn't read from Wazuh: " + detail);
             return;

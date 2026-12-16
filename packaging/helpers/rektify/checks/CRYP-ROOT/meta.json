@@ -1,0 +1,14 @@
+{
+  "title": "The root filesystem is encrypted",
+  "category": "Boot & Disk",
+  "severity": "high",
+  "description": "Checks that / sits on a dm-crypt (LUKS) device.",
+  "rationale": "Without full-disk encryption, anyone who takes the laptop or the drive can read every file, including saved passwords, SSH keys, and browser sessions, without knowing your login password.",
+  "remediation": [
+    "Encrypting an existing root filesystem in place is risky; the safe path is to back up your home directory and reinstall with encryption enabled (the Omarchy installer encrypts by default).",
+    "If you must convert in place, follow the Arch Wiki page 'dm-crypt/Device encryption' (section 'Encrypt an existing unencrypted file system') after a full, verified backup.",
+    "Encrypt external backups too, e.g. with LUKS on the backup drive."
+  ],
+  "lynis": ["CRYP-7930"],
+  "cis": []
+}

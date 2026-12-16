@@ -1,0 +1,15 @@
+{
+  "title": "Kernel lockdown keeps root from modifying the running kernel",
+  "category": "Kernel",
+  "severity": "low",
+  "description": "Checks that the lockdown security module is in integrity or confidentiality mode, and lists loaded kernel modules that carry no signature.",
+  "rationale": "Without lockdown, anything that gets root can load an unsigned kernel module, write to kernel memory through /dev/mem or /dev/kmem, or tamper with hibernation images, and so install a rootkit that survives every userspace check, including this audit. Integrity mode closes those doors; combined with Secure Boot it means even root cannot change the code the kernel runs.",
+  "remediation": [
+    "Check that every module you need is signed: `for m in $(awk '{print $1}' /proc/modules); do printf '%s %s\\n' \"$m\" \"$(modinfo -F signer $m)\"; done`. Modules built by DKMS (nvidia, VirtualBox, ZFS) are unsigned unless you sign them with your own key.",
+    "Add `lockdown=integrity` to the kernel command line. On Omarchy/Limine, append it inside the KERNEL_CMDLINE[default] quotes in /etc/default/limine and run `sudo limine-update`.",
+    "Reboot and confirm with `cat /sys/kernel/security/lockdown`.",
+    "Integrity mode refuses unsigned modules and disables hibernation unless the hibernation image is protected, so sign your DKMS modules first or the GPU driver will not load."
+  ],
+  "lynis": [],
+  "cis": []
+}

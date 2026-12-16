@@ -1,0 +1,15 @@
+{
+  "title": "Kernel features favored by local exploits are restricted",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks that unprivileged users cannot make the kernel load TTY line disciplines (dev.tty.ldisc_autoload = 0), cannot use userfaultfd (vm.unprivileged_userfaultfd = 0), and cannot map the lowest memory pages (vm.mmap_min_addr >= 65536).",
+  "rationale": "These are building blocks of real privilege-escalation exploits. Autoloading line disciplines lets any user pull rarely used, buggy kernel code such as n_hdlc into memory (CVE-2017-2636). userfaultfd lets an attacker pause the kernel in the middle of copying memory, which turns hard-to-hit race conditions into reliable exploits. Mapping page zero turns kernel NULL-pointer bugs into code execution. Desktops don't need any of them unprivileged.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-attack-surface.conf containing:\n  dev.tty.ldisc_autoload = 0\n  vm.unprivileged_userfaultfd = 0\n  vm.mmap_min_addr = 65536",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-attack-surface.conf`",
+    "Programs that genuinely need userfaultfd (QEMU live migration, CRIU) still work when run as root."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-attack-surface.conf and loads it.",
+  "lynis": ["KRNL-6000"],
+  "cis": []
+}

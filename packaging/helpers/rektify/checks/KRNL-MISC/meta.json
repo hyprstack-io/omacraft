@@ -1,0 +1,15 @@
+{
+  "title": "ASLR, SysRq, and kexec are locked down",
+  "category": "Kernel",
+  "severity": "low",
+  "description": "Checks that address space randomization is fully on (kernel.randomize_va_space = 2), the magic SysRq key is limited to sync (kernel.sysrq is 0 or 16), and replacing the running kernel with kexec is disabled.",
+  "rationale": "Full ASLR makes memory-corruption exploits unreliable. An unrestricted SysRq key lets anyone at the keyboard kill processes or reboot past a lock screen. kexec lets root boot an unsigned kernel, bypassing Secure Boot.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-misc.conf containing:\n  kernel.randomize_va_space = 2\n  kernel.sysrq = 16\n  kernel.kexec_load_disabled = 1",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-misc.conf`",
+    "kexec_load_disabled cannot be turned off again until reboot; skip that line if you use kexec (kdump, fast reboots)."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-misc.conf and loads it. kexec stays disabled until the next reboot even if reverted.",
+  "lynis": ["KRNL-6000"],
+  "cis": ["Ensure address space layout randomization (ASLR) is enabled"]
+}

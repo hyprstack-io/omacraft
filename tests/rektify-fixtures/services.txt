@@ -1,0 +1,7 @@
+ufw active
+firewalld inactive
+nftables inactive
+iptables inactive
+ip6tables inactive
+dnsmasq inactive
+systemd-resolved active

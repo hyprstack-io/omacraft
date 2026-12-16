@@ -1,0 +1,15 @@
+{
+  "title": "Only administrators can use su",
+  "category": "Accounts",
+  "severity": "low",
+  "description": "Checks that /etc/pam.d/su and su-l require membership of the wheel group (pam_wheel.so) before su asks for a password.",
+  "rationale": "su lets anyone who knows the root password, or any other account's password, become that account. Without pam_wheel, a compromised service account or a malicious program running as a non-administrator can guess passwords with su as often as it likes. Requiring wheel means only accounts that are already administrators can use it at all.",
+  "remediation": [
+    "Make sure your own account is in wheel: `groups`. If not, `sudo gpasswd -a $USER wheel`.",
+    "In /etc/pam.d/su and /etc/pam.d/su-l, uncomment the line:\n  auth           required        pam_wheel.so use_uid",
+    "Test in a new terminal: `su -` should still work for you, and fail immediately for an account outside wheel."
+  ],
+  "fixSummary": "Uncomments (or adds) `auth required pam_wheel.so use_uid` in /etc/pam.d/su and /etc/pam.d/su-l. Refuses if the wheel group is empty.",
+  "lynis": [],
+  "cis": ["Ensure access to the su command is restricted"]
+}

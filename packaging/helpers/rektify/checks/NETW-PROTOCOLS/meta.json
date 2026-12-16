@@ -1,0 +1,14 @@
+{
+  "title": "Rarely used network protocols cannot be loaded",
+  "category": "Network",
+  "severity": "low",
+  "description": "Checks that the DCCP, SCTP, RDS, and TIPC kernel modules are blocked.",
+  "rationale": "The kernel loads these protocol modules on demand when any program opens such a socket, and they have had several remotely and locally exploitable bugs. Desktops essentially never use them.",
+  "remediation": [
+    "Create /etc/modprobe.d/90-hyprsec-protocols.conf with, for each of dccp, sctp, rds, and tipc:\n  install dccp /bin/false\n  blacklist dccp",
+    "Unload any that are loaded now, e.g. `sudo modprobe -r sctp`, or reboot."
+  ],
+  "fixSummary": "Writes /etc/modprobe.d/90-hyprsec-protocols.conf blocking dccp, sctp, rds, and tipc.",
+  "lynis": ["NETW-3200"],
+  "cis": ["Ensure DCCP is disabled", "Ensure SCTP is disabled", "Ensure RDS is disabled", "Ensure TIPC is disabled"]
+}

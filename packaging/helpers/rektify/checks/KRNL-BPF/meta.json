@@ -1,0 +1,14 @@
+{
+  "title": "Unprivileged eBPF is disabled and the BPF JIT is hardened",
+  "category": "Kernel",
+  "severity": "medium",
+  "description": "Checks kernel.unprivileged_bpf_disabled and net.core.bpf_jit_harden.",
+  "rationale": "Unprivileged eBPF has been the entry point for a long list of local privilege escalation and Spectre-style exploits. Normal desktop software does not need it; tools that do (bpftrace, some profilers) run as root anyway.",
+  "remediation": [
+    "Create /etc/sysctl.d/90-hyprsec-bpf.conf containing:\n  kernel.unprivileged_bpf_disabled = 1\n  net.core.bpf_jit_harden = 2",
+    "Load it: `sudo sysctl -p /etc/sysctl.d/90-hyprsec-bpf.conf`. Note that unprivileged_bpf_disabled = 1 cannot be switched back off until reboot."
+  ],
+  "fixSummary": "Writes /etc/sysctl.d/90-hyprsec-bpf.conf and loads it. Unprivileged BPF stays off until the next reboot even if reverted.",
+  "lynis": ["KRNL-6000"],
+  "cis": []
+}

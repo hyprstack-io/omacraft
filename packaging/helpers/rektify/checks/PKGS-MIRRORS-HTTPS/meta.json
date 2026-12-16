@@ -1,0 +1,15 @@
+{
+  "title": "Packages are downloaded over HTTPS",
+  "category": "Packages",
+  "severity": "low",
+  "description": "Checks that every Server line in /etc/pacman.conf and the mirror lists it includes uses https:// rather than http:// or ftp://.",
+  "rationale": "pacman's signatures stop a network attacker from changing a package, but not from watching or replaying the download. Over plain HTTP, anyone on the network sees exactly which packages and versions you install, and can serve you an old, correctly signed database so you never learn about security updates (a freeze attack). HTTPS closes both.",
+  "remediation": [
+    "Regenerate the mirror list with HTTPS mirrors only: `sudo pacman -S reflector` then `sudo reflector --protocol https --latest 20 --sort rate --save /etc/pacman.d/mirrorlist`.",
+    "Or comment out the http:// and ftp:// lines in /etc/pacman.d/mirrorlist by hand, keeping at least one https:// mirror.",
+    "Check that `sudo pacman -Syu` still works afterwards."
+  ],
+  "fixSummary": "Comments out http:// and ftp:// mirrors in /etc/pacman.d/mirrorlist. Refuses if no HTTPS mirror would be left.",
+  "lynis": [],
+  "cis": []
+}

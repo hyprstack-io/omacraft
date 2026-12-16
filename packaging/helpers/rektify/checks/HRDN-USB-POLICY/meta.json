@@ -1,0 +1,16 @@
+{
+  "title": "New USB devices must be approved",
+  "category": "Services",
+  "severity": "info",
+  "description": "Reports whether USBGuard is enforcing a policy for newly connected USB devices.",
+  "rationale": "Linux trusts any USB device it is given. A cable or stick that presents itself as a keyboard (Rubber Ducky, O.MG cable, BadUSB firmware) can type commands into your session in seconds, and a fake network adapter can quietly take over your DNS. USBGuard blocks devices that aren't on an allowlist, which matters most for laptops that get plugged into unfamiliar hardware. It is reported for information because a wrong policy can lock out your own keyboard.",
+  "remediation": [
+    "Install it: `sudo pacman -S usbguard`.",
+    "With everything you use plugged in, generate a policy that allows the current devices: `sudo sh -c 'usbguard generate-policy > /etc/usbguard/rules.conf'`, then check the file.",
+    "Start it: `sudo systemctl enable --now usbguard.service`.",
+    "Allow a new device when you need it: `sudo usbguard list-devices --blocked` then `sudo usbguard allow-device ID -p` to make it permanent.",
+    "Keep a way back: before enabling, make sure you can log in over SSH or from a TTY with the built-in keyboard, which is usually not USB on laptops."
+  ],
+  "lynis": ["USB-3000"],
+  "cis": []
+}

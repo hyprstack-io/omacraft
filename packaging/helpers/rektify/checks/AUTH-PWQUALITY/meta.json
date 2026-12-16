@@ -1,0 +1,16 @@
+{
+  "title": "Password strength is enforced",
+  "category": "Accounts",
+  "severity": "medium",
+  "description": "Checks whether pam_pwquality checks new passwords when they are changed with passwd.",
+  "rationale": "Without it, passwd accepts '1234' as long as the user insists. pam_pwquality rejects short, dictionary-based, and trivially similar passwords.",
+  "remediation": [
+    "Install the module: `sudo pacman -S libpwquality`.",
+    "Back up /etc/pam.d/passwd: `sudo cp /etc/pam.d/passwd /etc/pam.d/passwd.bak`.",
+    "Replace the `password include system-auth` line in /etc/pam.d/passwd with these two lines:\n  password  required  pam_pwquality.so retry=3 minlen=12 difok=4 enforce_for_root\n  password  required  pam_unix.so use_authtok shadow",
+    "Test it in a second terminal before closing the first: `passwd` should now reject a weak password."
+  ],
+  "fixSummary": "Installs libpwquality and rewrites the password lines in /etc/pam.d/passwd to run pam_pwquality (minimum 12 characters) before pam_unix. Only password changes are affected; logging in is not.",
+  "lynis": ["AUTH-9262"],
+  "cis": ["Ensure password creation requirements are configured"]
+}

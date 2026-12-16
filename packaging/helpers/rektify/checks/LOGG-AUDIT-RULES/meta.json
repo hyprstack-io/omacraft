@@ -1,0 +1,30 @@
+{
+  "title": "The audit daemon records security-relevant changes",
+  "category": "Logging",
+  "severity": "low",
+  "description": "Checks that auditd has rules loaded for the CIS audit keys Wazuh reads back: identity (accounts, PAM), scope (sudo rules), logins, session, perm_mod, access (refused file access), mounts, delete, modules, time-change, and MAC-policy.",
+  "rationale": "auditd with no rules records almost nothing, so after an intrusion there is no trail of what was changed. These rules catch the classic persistence and escalation moves: adding a user or a sudo rule, editing PAM or sshd, dropping a library into /etc/ld.so.preload, adding a systemd service, loading a kernel module, or changing the clock to confuse the timeline. Each event records who did it and with what program, and `ausearch -k KEY` finds them.",
+  "remediation": [
+    "Create /etc/audit/rules.d/90-hyprsec.rules with watches such as:\n  -w /etc/passwd -p wa -k identity\n  -w /etc/sudoers.d -p wa -k scope\n  -w /var/log/lastlog -p wa -k logins\n  -a always,exit -F arch=b64 -S init_module,finit_module,delete_module -k modules\n  -a always,exit -F arch=b64 -S unlink,unlinkat,rename,renameat -F auid>=1000 -F auid!=unset -k delete",
+    "Load them: `sudo augenrules --load`, and check with `sudo auditctl -l`.",
+    "Review events with `sudo ausearch -k identity -i` or `sudo aureport --summary`."
+  ],
+  "fixSummary": "Writes /etc/audit/rules.d/90-hyprsec.rules with the CIS 4.1.3 rule set (accounts, PAM, sudo, logins and sessions, AppArmor policy, permission changes, refused file access, mounts, deletions, kernel modules, kexec, clock changes, plus preload, boot, systemd and sshd watches) and loads it with augenrules. Syscall rules only record people (auid 1000 and up), not services.",
+  "lynis": [
+    "ACCT-9630"
+  ],
+  "cis": [
+    "Ensure events that modify user/group information are collected",
+    "Ensure changes to system administration scope (sudoers) is collected",
+    "Ensure kernel module loading and unloading is collected",
+    "Ensure events that modify date and time information are collected",
+    "Ensure login and logout events are collected",
+    "Ensure session initiation information is collected",
+    "Ensure discretionary access control permission modification events are collected",
+    "Ensure unsuccessful unauthorized file access attempts are collected",
+    "Ensure successful file system mounts are collected",
+    "Ensure file deletion events by users are collected",
+    "Ensure events that modify the system's Mandatory Access Controls are collected"
+  ],
+  "fixCaution": "Recording refused file access and every deletion in your session makes the audit log grow faster; auditd rotates it, but keep an eye on /var/log/audit."
+}

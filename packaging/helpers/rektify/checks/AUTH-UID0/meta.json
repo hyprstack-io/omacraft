@@ -1,0 +1,14 @@
+{
+  "title": "Only root has user ID 0",
+  "category": "Accounts",
+  "severity": "critical",
+  "description": "Looks for accounts other than root with UID 0 in /etc/passwd.",
+  "rationale": "Any UID 0 account is root, whatever its name. An extra one is a classic backdoor and is almost never legitimate.",
+  "remediation": [
+    "Treat this as a possible compromise: find out who created the account and when (`sudo journalctl | grep -i useradd`, check /var/log/pacman.log).",
+    "If it is not something you set up on purpose, remove it: `sudo userdel -f USER`, or give it a normal UID with `sudo usermod -u NEWUID USER`.",
+    "Consider rotating passwords and keys and reinstalling if you cannot explain it."
+  ],
+  "lynis": ["AUTH-9204"],
+  "cis": ["Ensure root is the only UID 0 account"]
+}

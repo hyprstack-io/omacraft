@@ -1,0 +1,14 @@
+{
+  "title": "New passwords are hashed with yescrypt or SHA-512",
+  "category": "Accounts",
+  "severity": "medium",
+  "description": "Checks ENCRYPT_METHOD in /etc/login.defs.",
+  "rationale": "This decides how every password set from now on is stored. yescrypt (the Arch default) is designed to be slow and memory-hard to crack.",
+  "remediation": [
+    "Edit /etc/login.defs with `sudo nano /etc/login.defs` and set `ENCRYPT_METHOD YESCRYPT`.",
+    "Existing passwords keep their old hash until changed (see AUTH-WEAK-HASHES)."
+  ],
+  "fixSummary": "Sets ENCRYPT_METHOD YESCRYPT in /etc/login.defs.",
+  "lynis": ["AUTH-9230"],
+  "cis": ["Ensure strong password hashing algorithm is configured"]
+}

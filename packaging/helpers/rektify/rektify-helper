@@ -1,0 +1,654 @@
+#!/bin/bash
+# rektify-helper — runs REKTify's audit checks and fixes.
+#
+# The GUI starts this through pkexec, so it runs as root. It therefore never
+# takes code from its caller: it only runs scripts that live in the checks
+# directory beside it, picked by a validated ID. Everything it prints is framed
+# with "@@" lines so the GUI can tell results apart from script output, which
+# is always prefixed with "| ".
+#
+#   rektify-helper audit [ID...]     run checks (all of them by default)
+#   rektify-helper fix ID [ID...]    apply automated fixes, backing up first
+#   rektify-helper revert ID         undo the most recent fix for ID
+#   rektify-helper restore-file PATH...  put package files back as shipped,
+#                                    keeping the modified copies
+#   rektify-helper lynis             run a Lynis system audit, print its report
+#   rektify-helper install-lynis     install Lynis from the Arch repositories
+#   rektify-helper rkhunter          scan for rootkits with rkhunter, and check
+#                                    each binary it flags against pacman
+#   rektify-helper rkhunter-baseline record the current file properties as
+#                                    rkhunter's baseline (rkhunter --propupd)
+#   rektify-helper install-rkhunter  install rkhunter from the Arch repositories
+#   rektify-helper install-tool NAME install tcpdump or nmap from the repositories
+#   rektify-helper listeners         every listening socket, with its process
+#   rektify-helper capture IFACE PRESET SECONDS
+#                                    summarise packets on one interface with
+#                                    tcpdump, for a fixed time, not promiscuous
+#   rektify-helper firewall          dump the firewall (nft, iptables, ufw,
+#                                    firewalld) and DNS resolver settings
+#   rektify-helper ids-enable IFACE  run Suricata on one interface as
+#                                    rektify-ids.service (fetches rules first)
+#   rektify-helper ids-disable       stop and disable rektify-ids.service
+#   rektify-helper ids-update-rules  refresh Suricata's rules (suricata-update)
+#   rektify-helper ids-prestart      run by rektify-ids.service as root before
+#                                    Suricata: makes the alert log readable to
+#                                    the person who turned it on, and nobody else
+#   rektify-helper tor-enable PRESET write REKTify's Tor client settings and
+#                                    start tor (PRESET: client)
+#   rektify-helper tor-disable       stop and disable tor (settings stay)
+#   rektify-helper mac-random MODE   MAC address randomization in
+#                                    NetworkManager or iwd (stable, random, off)
+#   rektify-helper undo NAME         put back what ids-enable, tor-enable or
+#                                    mac-random changed (NAME: ids, tor, mac)
+
+set -u
+umask 022
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin
+export LC_ALL=C
+
+HERE=$(dirname "$(readlink -f "$0")")
+CHECKS=$HERE/checks
+STATE=/var/lib/rektify
+BACKUPS=$STATE/backups
+
+if [ "$(id -u)" = 0 ]; then REKTIFY_ROOT=1; else REKTIFY_ROOT=0; fi
+
+# REKTify 2 is HyprSec renamed: keep the backups earlier fixes left, so they
+# can still be reverted.
+if [ "$REKTIFY_ROOT" = 1 ] && [ -d /var/lib/hyprsec ] && [ ! -e "$STATE" ]; then
+    mv -- /var/lib/hyprsec "$STATE"
+fi
+
+# Checks of per-user settings need the person who asked, not root.
+caller_uid=${PKEXEC_UID:-$(id -u)}
+REKTIFY_USER=$(getent passwd "$caller_uid" | cut -d: -f1)
+REKTIFY_HOME=$(getent passwd "$caller_uid" | cut -d: -f6)
+export REKTIFY_ROOT REKTIFY_USER REKTIFY_HOME REKTIFY_LIB="$HERE/lib.sh"
+. "$REKTIFY_LIB"
+
+die() { echo "@@ERROR $*"; exit 64; }
+
+valid_id() {
+    [[ $1 =~ ^[A-Z0-9][A-Z0-9-]{1,47}$ ]] && [ -f "$CHECKS/$1/check.sh" ]
+}
+
+meta_timeout() {
+    local t
+    t=$(grep -oE '"timeout"[[:space:]]*:[[:space:]]*[0-9]+' "$CHECKS/$1/meta.json" 2>/dev/null | grep -oE '[0-9]+$')
+    echo "${t:-60}"
+}
+
+has_backup() {
+    [ "$REKTIFY_ROOT" = 1 ] && [ -n "$(ls -A "$BACKUPS/$1" 2>/dev/null)" ]
+}
+
+run_check() {
+    local id=$1 limit code backup=0
+    limit=$(meta_timeout "$id")
+    echo "@@CHECK $id"
+    timeout --kill-after=5 "$limit" bash "$CHECKS/$id/check.sh" 2>&1 < /dev/null | sed -u 's/^/| /'
+    code=${PIPESTATUS[0]}
+    [ "$code" = 124 ] && echo "| Timed out after ${limit}s."
+    has_backup "$id" && backup=1
+    echo "@@RESULT $id $code $backup"
+}
+
+cmd_audit() {
+    local ids=() id
+    if [ $# -gt 0 ]; then
+        for id in "$@"; do valid_id "$id" || die "Unknown check: $id"; ids+=("$id"); done
+    else
+        for id in $(ls -1 "$CHECKS" | sort); do valid_id "$id" && ids+=("$id"); done
+    fi
+    echo "@@REKTIFY 1 root=$REKTIFY_ROOT total=${#ids[@]}"
+    for id in "${ids[@]}"; do run_check "$id"; done
+    echo "@@DONE"
+}
+
+fix_one() {
+    local id=$1 stamp code
+    if [ ! -f "$CHECKS/$id/fix.sh" ]; then
+        echo "@@FIX $id 65"
+        echo "| $id has no automated fix."
+        return
+    fi
+    stamp=$(date +%Y%m%d-%H%M%S)
+    export REKTIFY_BACKUP=$BACKUPS/$id/$stamp
+    mkdir -p "$REKTIFY_BACKUP" && chmod 0700 "$STATE" "$BACKUPS" "$BACKUPS/$id" "$REKTIFY_BACKUP"
+    echo "@@FIXING $id"
+    bash "$CHECKS/$id/fix.sh" 2>&1 < /dev/null | sed -u 's/^/| /'
+    code=${PIPESTATUS[0]}
+    if [ "$code" != 0 ]; then
+        # A half-applied fix is worse than none, so undo whatever it managed.
+        echo "| The fix failed (exit $code); restoring the previous state."
+        restore_backup "$REKTIFY_BACKUP" | sed 's/^/| /'
+        [ -f "$CHECKS/$id/revert.sh" ] && bash "$CHECKS/$id/revert.sh" 2>&1 < /dev/null | sed 's/^/| /'
+        rm -rf -- "$REKTIFY_BACKUP"
+        rmdir --ignore-fail-on-non-empty "$BACKUPS/$id" 2>/dev/null
+    fi
+    echo "@@FIX $id $code"
+    unset REKTIFY_BACKUP
+}
+
+cmd_fix() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Fixes need administrator rights."
+    [ $# -gt 0 ] || die "Name at least one check to fix."
+    local id
+    for id in "$@"; do valid_id "$id" || die "Unknown check: $id"; done
+    mkdir -p "$BACKUPS"
+    for id in "$@"; do fix_one "$id"; done
+    echo "@@DONE"
+}
+
+cmd_revert() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Reverting needs administrator rights."
+    [ $# = 1 ] && valid_id "$1" || die "Name one check to revert."
+    local id=$1 latest
+    latest=$(ls -1 "$BACKUPS/$id" 2>/dev/null | sort | tail -n 1)
+    [ -n "$latest" ] || die "There is no saved fix for $id to revert."
+    export REKTIFY_BACKUP=$BACKUPS/$id/$latest
+    echo "@@REVERTING $id $latest"
+    restore_backup "$REKTIFY_BACKUP" | sed 's/^/| /'
+    if [ -f "$CHECKS/$id/revert.sh" ]; then
+        bash "$CHECKS/$id/revert.sh" 2>&1 < /dev/null | sed 's/^/| /'
+    fi
+    # Keep the reverted backup for the record instead of deleting it.
+    mkdir -p "$STATE/reverted/$id"
+    mv -- "$REKTIFY_BACKUP" "$STATE/reverted/$id/$latest"
+    rmdir --ignore-fail-on-non-empty "$BACKUPS/$id" 2>/dev/null
+    echo "@@REVERT $id 0"
+    echo "@@DONE"
+}
+
+# For file-integrity alerts (Wazuh FIM, pacman -Qkk): reinstall the owning
+# package at its installed version. The modified file is kept, since it is the
+# evidence if this was an intrusion.
+cmd_restore_file() {
+    [ $# -gt 0 ] || die "Name at least one file to restore."
+    local path pkg code
+    for path in "$@"; do valid_system_path "$path" || die "Not a file REKTify can restore: $path"; done
+    [ "$REKTIFY_ROOT" = 1 ] || die "Restoring files needs administrator rights."
+    export REKTIFY_BACKUP=$STATE/restored/$(date +%Y%m%d-%H%M%S)
+    mkdir -p "$REKTIFY_BACKUP" && chmod 0700 "$STATE" "$STATE/restored" "$REKTIFY_BACKUP"
+    echo "@@REKTIFY 1 root=1 total=$#"
+    for path in "$@"; do
+        echo "@@RESTORING $path"
+        pkg=$(pacman -Qqo -- "$path" 2>/dev/null | head -n 1)
+        if [ -z "$pkg" ]; then
+            echo "| No package owns $path, so there is no original to put back."
+            echo "@@RESTORE 65 $path"
+            continue
+        fi
+        backup_file "$path"
+        echo "| Kept the modified file as $REKTIFY_BACKUP/files$path"
+        reinstall_same_version "$pkg" 2>&1 < /dev/null | sed -u 's/^/| /'
+        code=${PIPESTATUS[0]}
+        echo "@@RESTORE $code $path"
+    done
+    unset REKTIFY_BACKUP
+    echo "@@DONE"
+}
+
+cmd_lynis() {
+    command -v lynis >/dev/null || { echo "@@LYNIS missing"; exit 127; }
+    local dir
+    dir=$(mktemp -d)
+    trap 'rm -rf -- "$dir"' EXIT
+    echo "@@LYNIS start"
+    lynis audit system --quick --no-colors --report-file "$dir/report.dat" --log-file "$dir/lynis.log" 2>&1 < /dev/null \
+        | sed -u 's/^/| /'
+    echo "@@LYNIS-REPORT"
+    [ -f "$dir/report.dat" ] && sed 's/^/| /' "$dir/report.dat"
+    echo "@@LYNIS-END"
+    echo "@@DONE"
+}
+
+# Only these, from the Arch repositories.
+cmd_install() {
+    case $1 in lynis|rkhunter|tcpdump|nmap|tor|torsocks|proxychains-ng|nyx|torbrowser-launcher) ;;
+        *) die "Not a package REKTify installs: $1" ;; esac
+    [ "$REKTIFY_ROOT" = 1 ] || die "Installing needs administrator rights."
+    pacman -S --needed --noconfirm "$1" 2>&1 < /dev/null | sed -u 's/^/| /'
+    echo "@@INSTALL $1 ${PIPESTATUS[0]}"
+    echo "@@DONE"
+}
+
+RKHUNTER_DB=/var/lib/rkhunter/db/rkhunter.dat
+
+# Pulls rkhunter's warnings out of its log: "W text" starts one, "+ text"
+# continues it. Log lines look like "[12:00:01] Warning: ..." with the
+# details on following lines indented under it.
+rkhunter_warnings() {
+    awk '
+        { sub(/^\[[0-9:]+\] /, "") }
+        /^Warning: / { sub(/^Warning: /, ""); print "W " $0; inw = 1; next }
+        /\[ [A-Za-z ]+ \][[:space:]]*$/ { inw = 0; next }
+        inw && /^[[:space:]]{2,}[^[:space:]]/ { sub(/^[[:space:]]+/, ""); print "+ " $0; next }
+        { inw = 0 }
+    ' "$1"
+}
+
+# rkhunter flags binaries whose hash changed or that are scripts. On Arch,
+# pacman knows what each packaged file should be, which tells a package
+# upgrade (or egrep being a shell script) apart from a tampered binary.
+rkhunter_verify() {
+    local path pkg
+    grep -oE "(/usr)?/s?bin/[A-Za-z0-9._+-]+|/usr/lib/[A-Za-z0-9._+/-]+" "$1" | sort -u | while read -r path; do
+        [ -e "$path" ] || continue
+        pkg=$(pacman -Qqo -- "$path" 2>/dev/null | head -n 1)
+        if [ -z "$pkg" ]; then
+            echo "@@RKHUNTER-PKG unowned - $path"
+        elif pacman -Qkk -- "$pkg" 2>&1 | grep -F -- " $path " | grep -qE "checksum mismatch|Size mismatch"; then
+            echo "@@RKHUNTER-PKG modified $pkg $path"
+        else
+            echo "@@RKHUNTER-PKG ok $pkg $path"
+        fi
+    done
+}
+
+cmd_rkhunter() {
+    command -v rkhunter >/dev/null || { echo "@@RKHUNTER missing"; exit 127; }
+    [ "$REKTIFY_ROOT" = 1 ] || die "rkhunter needs administrator rights."
+    local dir code baseline=0 version
+    dir=$(mktemp -d)
+    trap 'rm -rf -- "$dir"' EXIT
+    [ -s "$RKHUNTER_DB" ] && baseline=1
+    version=$(rkhunter --version 2>/dev/null | awk 'NR == 1 { print $NF }')
+    echo "@@RKHUNTER start version=${version:-unknown} baseline=$baseline"
+    rkhunter --check --skip-keypress --nocolors --no-mail-on-warning --logfile "$dir/rkhunter.log" 2>&1 < /dev/null \
+        | sed -u 's/^/| /'
+    code=${PIPESTATUS[0]}
+    echo "@@RKHUNTER-REPORT"
+    if [ -f "$dir/rkhunter.log" ]; then
+        rkhunter_warnings "$dir/rkhunter.log" > "$dir/warnings"
+        sed 's/^/| /' "$dir/warnings"
+    fi
+    echo "@@RKHUNTER-END $code"
+    [ -s "$dir/warnings" ] && rkhunter_verify "$dir/warnings"
+    echo "@@DONE"
+}
+
+cmd_rkhunter_baseline() {
+    command -v rkhunter >/dev/null || { echo "@@RKHUNTER missing"; exit 127; }
+    [ "$REKTIFY_ROOT" = 1 ] || die "Updating rkhunter's baseline needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=1"
+    # Keep the old baseline: if this was run on a compromised system, the
+    # previous one is what still tells the truth.
+    if [ -s "$RKHUNTER_DB" ]; then
+        mkdir -p "$STATE/rkhunter" && chmod 0700 "$STATE" "$STATE/rkhunter"
+        cp -a -- "$RKHUNTER_DB" "$STATE/rkhunter/rkhunter.dat.$(date +%Y%m%d-%H%M%S)"
+        echo "| Kept the previous baseline in $STATE/rkhunter/."
+    fi
+    rkhunter --propupd --nocolors 2>&1 < /dev/null | sed -u 's/^/| /'
+    echo "@@RKHUNTER-BASELINE ${PIPESTATUS[0]}"
+    echo "@@DONE"
+}
+
+# One named block of command output, framed for the GUI.
+section() {
+    local name=$1
+    shift
+    echo "@@SECTION $name"
+    "$@" 2>&1 < /dev/null | sed 's/^/| /'
+    echo "@@SECTION-END $name"
+}
+
+cmd_listeners() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Seeing every process's sockets needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    section ss ss -Htuanp
+    echo "@@DONE"
+}
+
+# Fixed filters only: the GUI picks a name, never writes the expression.
+capture_filter() {
+    case $1 in
+        all)       echo "" ;;
+        tcp)       echo "tcp" ;;
+        udp)       echo "udp" ;;
+        dns)       echo "port 53 or port 5353 or port 5355 or port 853" ;;
+        http)      echo "tcp port 80 or tcp port 8080 or tcp port 8000" ;;
+        tls)       echo "tcp port 443 or udp port 443 or tcp port 8443" ;;
+        ftp)       echo "tcp port 21 or tcp port 20" ;;
+        icmp)      echo "icmp or icmp6" ;;
+        arp)       echo "arp" ;;
+        plaintext) echo "tcp port 21 or tcp port 23 or tcp port 25 or tcp port 80 or tcp port 110 or tcp port 143 or port 53" ;;
+        *)         return 1 ;;
+    esac
+}
+
+cmd_capture() {
+    local iface=${1:-} preset=${2:-} secs=${3:-} filter code
+    [[ $iface == any || ( $iface =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,14}$ && -e /sys/class/net/$iface ) ]] \
+        || die "Not a network interface: $iface"
+    filter=$(capture_filter "$preset") || die "Not a capture preset: $preset"
+    case $secs in 10|30|60|120) ;; *) die "Capture for 10, 30, 60 or 120 seconds." ;; esac
+    command -v tcpdump >/dev/null || { echo "@@CAPTURE missing"; exit 127; }
+    [ "$REKTIFY_ROOT" = 1 ] || die "Capturing packets needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    echo "@@CAPTURE start $iface $preset $secs"
+    # -p: don't switch the card to promiscuous mode, so only this computer's
+    # own traffic is seen. -c bounds the run even on a busy link.
+    # shellcheck disable=SC2086
+    timeout --kill-after=2 "$secs" tcpdump -nn -tt -l -p -s 256 -c 5000 -i "$iface" $filter 2>&1 < /dev/null \
+        | awk '/^[0-9]+\.[0-9]+ / { print "@@PKT " $0; fflush(); next } { print "| " $0; fflush() }'
+    code=${PIPESTATUS[0]}
+    [ "$code" = 124 ] && code=0
+    echo "@@CAPTURE-END $code"
+    echo "@@DONE"
+}
+
+cmd_firewall() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Reading the firewall needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    local unit services=""
+    for unit in ufw firewalld nftables iptables ip6tables dnsmasq systemd-resolved; do
+        services+="$unit $(systemctl is-active "$unit" 2>/dev/null || true)"$'\n'
+    done
+    section services printf '%s' "$services"
+    command -v nft >/dev/null && section nft nft -j list ruleset
+    command -v iptables-save >/dev/null && section iptables iptables-save
+    command -v ip6tables-save >/dev/null && section ip6tables ip6tables-save
+    command -v ufw >/dev/null && section ufw ufw status verbose
+    if command -v firewall-cmd >/dev/null && systemctl is-active -q firewalld; then
+        section firewalld firewall-cmd --list-all-zones
+    fi
+    command -v resolvectl >/dev/null && section resolvectl resolvectl status
+    if [ -e /etc/dnsmasq.conf ]; then
+        section dnsmasq sh -c 'cat /etc/dnsmasq.conf /etc/dnsmasq.d/*.conf 2>/dev/null | grep -Ev "^[[:space:]]*(#|$)"'
+    fi
+    echo "@@DONE"
+}
+
+# -- Network monitoring, Tor and MAC randomization ------------------------
+#
+# Each change below is journalled like a fix (backup_file/install_file into
+# $BACKUPS/TASK-NAME/<stamp>), so `undo NAME` puts every file back. Config
+# text is fixed here, picked by a preset name: the GUI never supplies any.
+
+IDS_ENV=/etc/rektify/ids.env
+IDS_LOG=/var/log/rektify-ids
+IDS_CONF=$HERE/ids/suricata.yaml
+IDS_RULES=/var/lib/suricata/rules/suricata.rules
+
+valid_iface() {
+    [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,14}$ ]] && [ -e "/sys/class/net/$1" ] && [ "$1" != lo ]
+}
+
+begin_task() {
+    export REKTIFY_BACKUP=$BACKUPS/TASK-$1/$(date +%Y%m%d-%H%M%S)
+    mkdir -p "$REKTIFY_BACKUP" && chmod 0700 "$STATE" "$BACKUPS" "$BACKUPS/TASK-$1" "$REKTIFY_BACKUP"
+}
+
+# A task that failed half-way: undo what it wrote and say so.
+abort_task() {
+    echo "| $1 Putting back what was changed."
+    restore_backup "$REKTIFY_BACKUP" | sed 's/^/| /'
+    rm -rf -- "$REKTIFY_BACKUP"
+    echo "@@TASK $2 1"
+    echo "@@DONE"
+    exit 1
+}
+
+unit_known() {
+    systemctl cat "$1" >/dev/null 2>&1
+}
+
+ids_update_rules() {
+    command -v suricata-update >/dev/null || { echo "| suricata-update is missing; it comes with Suricata."; return 1; }
+    # Emerging Threats Open, the free rule set suricata-update uses by default,
+    # over HTTPS from the OISF index.
+    suricata-update --suricata-conf "$IDS_CONF" --no-test --no-reload 2>&1 < /dev/null | sed -u 's/^/| /'
+    [ "${PIPESTATUS[0]}" = 0 ] && [ -s "$IDS_RULES" ]
+}
+
+cmd_ids_enable() {
+    local iface=${1:-} group
+    valid_iface "$iface" || die "Not a network interface REKTify can watch: $iface"
+    [ "$REKTIFY_ROOT" = 1 ] || die "Turning on Suricata needs administrator rights."
+    command -v suricata >/dev/null || die "Suricata isn't installed."
+    [ -f "$IDS_CONF" ] || die "REKTify's Suricata settings are missing ($IDS_CONF); reinstall the rektify package."
+    unit_known rektify-ids.service || die "rektify-ids.service is missing; reinstall the rektify package."
+    group=$(id -gn "$REKTIFY_USER" 2>/dev/null)
+    [[ $group =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Couldn't tell which group may read the alerts."
+    echo "@@REKTIFY 1 root=1 total=0"
+    begin_task ids
+    if [ ! -s "$IDS_RULES" ]; then
+        echo "| No rules yet: fetching Emerging Threats Open with suricata-update."
+        ids_update_rules || abort_task "Fetching the rules failed." ids-enable
+    fi
+    printf '# Written by REKTify (rektify-helper ids-enable). Undo from REKTify → Network → IDS.\nIDS_IFACE=%s\nIDS_GROUP=%s\n' \
+        "$iface" "$group" | install_file "$IDS_ENV" 0644 | sed 's/^/| /'
+    # The unit may only write here, so it has to exist before it starts.
+    install -d -m 0750 -o root -g "$group" "$IDS_LOG"
+    echo "| Testing the configuration (suricata -T)…"
+    suricata -T -c "$IDS_CONF" -l "$(mktemp -d)" 2>&1 < /dev/null | tail -n 20 | sed 's/^/| /'
+    [ "${PIPESTATUS[0]}" = 0 ] || abort_task "Suricata rejected the configuration." ids-enable
+    systemctl enable rektify-ids.service 2>&1 | sed 's/^/| /'
+    systemctl restart rektify-ids.service 2>&1 | sed 's/^/| /'
+    sleep 3
+    if ! systemctl is-active -q rektify-ids.service; then
+        journalctl -u rektify-ids.service -n 15 --no-pager -o cat 2>&1 | sed 's/^/| /'
+        systemctl disable rektify-ids.service 2>&1 | sed 's/^/| /'
+        abort_task "Suricata didn't stay running." ids-enable
+    fi
+    echo "| Suricata is watching $iface. Alerts go to $IDS_LOG/eve.json, readable by $group."
+    echo "@@TASK ids-enable 0"
+    echo "@@DONE"
+}
+
+cmd_ids_disable() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Turning off Suricata needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    systemctl disable --now rektify-ids.service 2>&1 | sed 's/^/| /'
+    echo "| Suricata is off. Its alert log stays in $IDS_LOG."
+    echo "@@TASK ids-disable 0"
+    echo "@@DONE"
+}
+
+cmd_ids_update_rules() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Updating Suricata's rules needs administrator rights."
+    command -v suricata >/dev/null || die "Suricata isn't installed."
+    echo "@@REKTIFY 1 root=1 total=0"
+    if ids_update_rules; then
+        # USR2 makes a running Suricata reload its rules without a restart.
+        systemctl is-active -q rektify-ids.service && systemctl reload rektify-ids.service 2>&1 | sed 's/^/| /'
+        echo "| $(grep -c '^alert' "$IDS_RULES") rules loaded."
+        echo "@@TASK ids-update-rules 0"
+    else
+        echo "@@TASK ids-update-rules 1"
+    fi
+    echo "@@DONE"
+}
+
+# Run by systemd, not pkexec: it reads only the file ids-enable wrote.
+cmd_ids_prestart() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "ids-prestart runs as root, from rektify-ids.service."
+    local group
+    group=$(sed -n 's/^IDS_GROUP=//p' "$IDS_ENV" 2>/dev/null | head -n 1)
+    [[ $group =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && getent group "$group" >/dev/null || group=root
+    install -d -m 0750 -o root -g "$group" "$IDS_LOG"
+    # Keep the log bounded: one previous file, 64 MiB each.
+    if [ -f "$IDS_LOG/eve.json" ] && [ "$(stat -c %s "$IDS_LOG/eve.json")" -gt 67108864 ]; then
+        mv -f -- "$IDS_LOG/eve.json" "$IDS_LOG/eve.json.1"
+    fi
+    touch "$IDS_LOG/eve.json"
+    chown root:"$group" "$IDS_LOG/eve.json" "$IDS_LOG/eve.json.1" 2>/dev/null
+    chmod 0640 "$IDS_LOG/eve.json" "$IDS_LOG/eve.json.1" 2>/dev/null
+    return 0
+}
+
+TORRC=/etc/tor/torrc
+TOR_DROPIN=/etc/tor/torrc.d/50-rektify.conf
+
+tor_settings() {
+    case $1 in
+        client) cat <<'EOF'
+# Written by REKTify (rektify-helper tor-enable client).
+# Undo from REKTify → Network → Privacy, or delete this file and restart tor.
+
+# A client only: never a relay or an exit for others.
+ClientOnly 1
+ExitRelay 0
+# SOCKS for this computer alone. Each site gets its own circuit, so one
+# site can't link your visits to another.
+SocksPort 127.0.0.1:9050 IsolateDestAddr IsolateDestPort
+SocksPolicy accept 127.0.0.1
+SocksPolicy reject *
+# Refuse apps that resolve names themselves (a DNS leak) and say so.
+SafeSocks 1
+WarnUnsafeSocks 1
+# Names resolved through Tor, for apps that need a DNS server.
+DNSPort 127.0.0.1:9053
+AutomapHostsOnResolve 1
+VirtualAddrNetworkIPv4 10.192.0.0/10
+# For nyx (run it as the tor user): control port with cookie authentication.
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+AvoidDiskWrites 1
+EOF
+        ;;
+        *) return 1 ;;
+    esac
+}
+
+tor_verify() {
+    if getent passwd tor >/dev/null; then
+        runuser -u tor -- tor --verify-config -f "$TORRC" 2>&1 < /dev/null | tail -n 8 | sed 's/^/| /'
+    else
+        tor --verify-config -f "$TORRC" 2>&1 < /dev/null | tail -n 8 | sed 's/^/| /'
+    fi
+    return "${PIPESTATUS[0]}"
+}
+
+cmd_tor_enable() {
+    local preset=${1:-} settings
+    settings=$(tor_settings "$preset") || die "Not a Tor preset: $preset"
+    [ "$REKTIFY_ROOT" = 1 ] || die "Setting up Tor needs administrator rights."
+    command -v tor >/dev/null || die "Tor isn't installed."
+    echo "@@REKTIFY 1 root=1 total=0"
+    begin_task tor
+    [ -f "$TORRC" ] || : | install_file "$TORRC" 0644 | sed 's/^/| /'
+    if ! grep -qE '^[[:space:]]*%include[[:space:]]+/etc/tor/torrc\.d' "$TORRC"; then
+        { cat "$TORRC"; printf '\n# Added by REKTify: settings in torrc.d.\n%%include /etc/tor/torrc.d/*.conf\n'; } \
+            | install_file "$TORRC" 0644 | sed 's/^/| /'
+    fi
+    printf '%s\n' "$settings" | install_file "$TOR_DROPIN" 0644 | sed 's/^/| /'
+    echo "| Checking the settings (tor --verify-config)…"
+    tor_verify || abort_task "Tor rejected the settings." tor-enable
+    systemctl enable tor.service 2>&1 | sed 's/^/| /'
+    systemctl restart tor.service 2>&1 | sed 's/^/| /'
+    sleep 2
+    systemctl is-active -q tor.service || {
+        journalctl -u tor.service -n 15 --no-pager -o cat 2>&1 | sed 's/^/| /'
+        abort_task "tor didn't stay running." tor-enable
+    }
+    echo "| Tor is running: SOCKS on 127.0.0.1:9050, DNS on 127.0.0.1:9053."
+    echo "@@TASK tor-enable 0"
+    echo "@@DONE"
+}
+
+cmd_tor_disable() {
+    [ "$REKTIFY_ROOT" = 1 ] || die "Stopping Tor needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    systemctl disable --now tor.service 2>&1 | sed 's/^/| /'
+    echo "| tor is stopped and won't start at boot. Its settings are kept."
+    echo "@@TASK tor-disable 0"
+    echo "@@DONE"
+}
+
+NM_MAC=/etc/NetworkManager/conf.d/50-rektify-mac.conf
+IWD_CONF=/etc/iwd/main.conf
+
+# Sets KEY=VALUE in one [Section] of an ini file, adding either if missing.
+ini_set() {
+    local file=$1 section=$2 key=$3 value=$4 mode=0644
+    [ -f "$file" ] && mode=$(stat -c %a "$file")
+    { [ -f "$file" ] && cat "$file"; } | awk -v s="[$section]" -v k="$key" -v v="$value" '
+        { line = $0 }
+        line == s { insec = 1; seen = 1; print; next }
+        /^\[/ { if (insec && !done) { print k "=" v; done = 1 } insec = 0 }
+        insec && line ~ ("^[ \t]*" k "[ \t]*=") { if (!done) { print k "=" v; done = 1 } next }
+        { print }
+        END { if (!seen) { print ""; print s } if (!done) print k "=" v }' | install_file "$file" "$mode"
+}
+
+cmd_mac_random() {
+    local mode=${1:-}
+    case $mode in stable|random|off) ;; *) die "MAC randomization is stable, random or off." ;; esac
+    [ "$REKTIFY_ROOT" = 1 ] || die "Changing MAC randomization needs administrator rights."
+    echo "@@REKTIFY 1 root=1 total=0"
+    begin_task mac
+    if systemctl is-active -q NetworkManager; then
+        if [ "$mode" = off ]; then
+            backup_file "$NM_MAC"
+            rm -f -- "$NM_MAC" && echo "| Removed $NM_MAC"
+        else
+            printf '%s\n' "# Written by REKTify (rektify-helper mac-random $mode)." \
+                "# stable: a made-up address per network, the same each time you rejoin it." \
+                "# random: a new made-up address every time you connect." \
+                "[device-rektify-mac]" "wifi.scan-rand-mac-address=yes" "" \
+                "[connection-rektify-mac]" "wifi.cloned-mac-address=$mode" "ethernet.cloned-mac-address=$mode" \
+                | install_file "$NM_MAC" 0644 | sed 's/^/| /'
+        fi
+        nmcli general reload conf 2>&1 | sed 's/^/| /'
+        echo "| NetworkManager uses it from the next connection: reconnect to Wi-Fi to get the new address."
+    elif systemctl is-active -q iwd; then
+        # iwd has one setting: a per-network address (network), or none.
+        local value=network
+        [ "$mode" = off ] && value=disabled
+        [ "$mode" = random ] && echo "| iwd can't change the address on every connection; using one per network."
+        ini_set "$IWD_CONF" General AddressRandomization "$value" | sed 's/^/| /'
+        echo "| Restart iwd (or reconnect) to use it."
+    else
+        abort_task "Neither NetworkManager nor iwd is running, so there is nothing to set." mac-random
+    fi
+    echo "@@TASK mac-random 0"
+    echo "@@DONE"
+}
+
+cmd_undo() {
+    local name=${1:-} latest
+    case $name in ids|tor|mac) ;; *) die "Nothing called $name to undo." ;; esac
+    [ "$REKTIFY_ROOT" = 1 ] || die "Undoing needs administrator rights."
+    latest=$(ls -1 "$BACKUPS/TASK-$name" 2>/dev/null | sort | tail -n 1)
+    [ -n "$latest" ] || die "REKTify hasn't changed anything for $name."
+    echo "@@REKTIFY 1 root=1 total=0"
+    case $name in
+        ids) systemctl disable --now rektify-ids.service 2>&1 | sed 's/^/| /' ;;
+    esac
+    restore_backup "$BACKUPS/TASK-$name/$latest" | sed 's/^/| /'
+    mkdir -p "$STATE/reverted/TASK-$name"
+    mv -- "$BACKUPS/TASK-$name/$latest" "$STATE/reverted/TASK-$name/$latest"
+    case $name in
+        tor) systemctl is-active -q tor.service && systemctl restart tor.service 2>&1 | sed 's/^/| /' ;;
+        mac) systemctl is-active -q NetworkManager && nmcli general reload conf 2>&1 | sed 's/^/| /' ;;
+    esac
+    echo "@@TASK undo-$name 0"
+    echo "@@DONE"
+}
+
+case ${1:-} in
+    audit)         shift; cmd_audit "$@" ;;
+    fix)           shift; cmd_fix "$@" ;;
+    revert)        shift; cmd_revert "$@" ;;
+    restore-file)  shift; cmd_restore_file "$@" ;;
+    lynis)         cmd_lynis ;;
+    install-lynis) cmd_install lynis ;;
+    rkhunter)      cmd_rkhunter ;;
+    rkhunter-baseline) cmd_rkhunter_baseline ;;
+    install-rkhunter) cmd_install rkhunter ;;
+    install-tool)  shift; cmd_install "${1:-}" ;;
+    listeners)     cmd_listeners ;;
+    capture)       shift; cmd_capture "$@" ;;
+    firewall)      cmd_firewall ;;
+    ids-enable)    shift; cmd_ids_enable "$@" ;;
+    ids-disable)   cmd_ids_disable ;;
+    ids-update-rules) cmd_ids_update_rules ;;
+    ids-prestart)  cmd_ids_prestart ;;
+    tor-enable)    shift; cmd_tor_enable "$@" ;;
+    tor-disable)   cmd_tor_disable ;;
+    mac-random)    shift; cmd_mac_random "$@" ;;
+    undo)          shift; cmd_undo "$@" ;;
+    *) echo "usage: rektify-helper audit [ID...] | fix ID... | revert ID | restore-file PATH... | lynis | install-lynis | rkhunter | rkhunter-baseline | install-rkhunter | install-tool NAME | listeners | capture IFACE PRESET SECONDS | firewall | ids-enable IFACE | ids-disable | ids-update-rules | tor-enable PRESET | tor-disable | mac-random MODE | undo NAME" >&2; exit 64 ;;
+esac

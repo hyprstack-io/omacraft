@@ -1,5 +1,3 @@
-// Copied from REKTify (src/theme.cpp) by bin/sync-rektify. Don't edit: change REKTify, then sync.
-// In OmaCraft under the MIT licence, by its author; see LICENSE.md here.
 // RektifyTheme watching follows Omacut (MIT, David Heinemeier Hansson).
 #include "rk_theme.h"
 

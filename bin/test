@@ -11,3 +11,6 @@ QT_QPA_PLATFORM=offscreen ./omacraft_tests
 
 # Studio palette engine (plugins/omacraft.studio/bin/hyprskin).
 PYTHONDONTWRITEBYTECODE=1 python3 -I "$ROOT/tests/hyprskin_palette_test.py"
+
+# REKTify's root helper and its checks (shell), run unprivileged.
+bash "$ROOT/tests/rektify_helper_tests.sh"

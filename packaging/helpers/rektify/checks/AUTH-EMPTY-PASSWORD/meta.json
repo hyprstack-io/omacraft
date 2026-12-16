@@ -1,0 +1,14 @@
+{
+  "title": "No account has an empty password",
+  "category": "Accounts",
+  "severity": "high",
+  "description": "Looks for accounts in /etc/shadow whose password field is empty.",
+  "rationale": "An empty password field means anyone can log in as that account with no password at all, locally and, depending on configuration, remotely.",
+  "remediation": [
+    "For each account listed, either set a password with `sudo passwd USER` or lock it with `sudo passwd -l USER`.",
+    "If the account is not needed at all, remove it: `sudo userdel USER`."
+  ],
+  "fixSummary": "Locks every account with an empty password (passwd -l). Set a real password afterwards with sudo passwd USER if you still use the account.",
+  "lynis": ["AUTH-9283"],
+  "cis": ["Ensure password fields are not empty"]
+}

@@ -1,0 +1,17 @@
+{
+  "title": "Name lookups cannot be answered by anyone on the local network",
+  "category": "Network",
+  "severity": "medium",
+  "description": "Checks that systemd-resolved has LLMNR and multicast DNS turned off, and notes whether avahi-daemon is running.",
+  "rationale": "LLMNR and mDNS resolve names by asking the whole local network and believing whoever answers first. On café, hotel, or conference Wi-Fi, an attacker running a tool like Responder answers every such query with their own address, then collects password hashes or relays logins from the programs that connect to them. It is one of the first things penetration testers try on a network. Ordinary DNS keeps working without them.",
+  "remediation": [
+    "Create /etc/systemd/resolved.conf.d/90-hyprsec-multicast.conf containing:\n  [Resolve]\n  LLMNR=no\n  MulticastDNS=no",
+    "Restart the resolver: `sudo systemctl restart systemd-resolved`",
+    "Check with `resolvectl status`; the Global section should show -LLMNR -mDNS.",
+    "If avahi-daemon runs and you don't need automatic printer or share discovery, stop it too: `sudo systemctl disable --now avahi-daemon.service avahi-daemon.socket`."
+  ],
+  "fixSummary": "Writes /etc/systemd/resolved.conf.d/90-hyprsec-multicast.conf (LLMNR=no, MulticastDNS=no) and restarts systemd-resolved.",
+  "fixCaution": "Names like printer.local are no longer resolved by systemd-resolved. Avahi, if installed, is not affected.",
+  "lynis": [],
+  "cis": []
+}

@@ -1,0 +1,15 @@
+{
+  "title": "The SSH server only runs if you use it",
+  "category": "SSH",
+  "severity": "low",
+  "description": "Checks whether sshd is enabled or running.",
+  "rationale": "Every listening service is attack surface. If you never log in to this machine remotely, the SSH server should be off.",
+  "remediation": [
+    "If you don't log in remotely, stop and disable it: `sudo systemctl disable --now sshd.service`.",
+    "If you do, keep it, and make sure SSH-ROOT-LOGIN, SSH-PASSWORD-AUTH, and SSH-OPTIONS pass and the firewall only allows SSH from where you need it."
+  ],
+  "fixSummary": "Stops and disables sshd.service. Revert turns it back on.",
+  "fixCaution": "Ends remote SSH access to this machine, including your current session if you are connected over SSH.",
+  "lynis": [],
+  "cis": ["Ensure SSH server is not enabled unless needed"]
+}

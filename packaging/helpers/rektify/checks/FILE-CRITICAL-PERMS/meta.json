@@ -1,0 +1,14 @@
+{
+  "title": "Account and sudo files have safe permissions",
+  "category": "Files",
+  "severity": "high",
+  "description": "Checks owner and permissions of /etc/passwd, /etc/group, /etc/shadow, /etc/gshadow, /etc/sudoers, /etc/sudoers.d, /etc/ssh/sshd_config, and /etc/crontab.",
+  "rationale": "If /etc/shadow is readable, anyone can copy every password hash and crack them offline. If /etc/passwd or sudoers is writable, anyone can make themselves root.",
+  "remediation": [
+    "Set the expected permissions:\n  sudo chown root:root /etc/passwd /etc/group /etc/shadow /etc/gshadow /etc/sudoers\n  sudo chmod 644 /etc/passwd /etc/group\n  sudo chmod 600 /etc/shadow /etc/gshadow\n  sudo chmod 440 /etc/sudoers\n  sudo chmod 750 /etc/sudoers.d\n  sudo chmod 644 /etc/ssh/sshd_config\n  sudo chmod 600 /etc/crontab",
+    "If these were wrong, find out why (a careless script, a restored backup); it may be worth checking the system for tampering."
+  ],
+  "fixSummary": "Sets owner root and the expected permissions on each file that is looser than the list above. Revert restores the old owner and mode.",
+  "lynis": ["FILE-7524"],
+  "cis": ["Ensure permissions on /etc/passwd are configured", "Ensure permissions on /etc/shadow are configured", "Ensure permissions on /etc/group are configured", "Ensure permissions on /etc/gshadow are configured"]
+}

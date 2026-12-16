@@ -1,0 +1,15 @@
+{
+  "title": "The Linux audit daemon is running",
+  "category": "Logging",
+  "severity": "low",
+  "description": "Checks that auditd is installed and running, so kernel audit events (logins, privilege changes, watched files) are recorded in /var/log/audit.",
+  "rationale": "auditd keeps a tamper-resistant trail of security events, which is what Wazuh and other monitoring tools read. On a single-user desktop it is optional; it matters most if you want to investigate incidents later.",
+  "remediation": [
+    "Install it: `sudo pacman -S audit`.",
+    "Start it now and at boot: `sudo systemctl enable --now auditd.service`.",
+    "Add rules to /etc/audit/rules.d/ for what you want to watch (see `man audit.rules`), then `sudo augenrules --load`."
+  ],
+  "fixSummary": "Installs audit if needed and enables auditd.service now and at boot. Revert disables it again.",
+  "lynis": ["ACCT-9628"],
+  "cis": ["Ensure auditd is installed", "Ensure auditd service is enabled"]
+}

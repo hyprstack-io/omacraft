@@ -1,0 +1,16 @@
+{
+  "title": "UEFI Secure Boot is enabled",
+  "category": "Boot & Disk",
+  "severity": "low",
+  "description": "Reads the SecureBoot UEFI variable.",
+  "rationale": "Secure Boot stops a tampered bootloader or kernel from running, which protects the disk encryption passphrase prompt from being replaced by an attacker with brief physical access ('evil maid').",
+  "remediation": [
+    "Install sbctl: `sudo pacman -S sbctl`, and read the Arch Wiki page 'Unified Extensible Firmware Interface/Secure Boot' first: a mistake can leave the machine unbootable until you disable Secure Boot in firmware.",
+    "In the firmware setup, put Secure Boot into Setup Mode (clear the platform keys).",
+    "Create and enroll keys: `sudo sbctl create-keys` then `sudo sbctl enroll-keys -m` (-m keeps Microsoft's keys, needed for many GPUs' option ROMs).",
+    "Sign everything `sudo sbctl verify` lists as unsigned, e.g. `sudo sbctl sign -s /boot/EFI/limine/BOOTX64.EFI`. With Limine also enroll the config hash (`limine enroll-config`), since Limine itself checks the files it boots.",
+    "Enable Secure Boot in the firmware and reboot. `sbctl status` should show it enabled."
+  ],
+  "lynis": [],
+  "cis": []
+}

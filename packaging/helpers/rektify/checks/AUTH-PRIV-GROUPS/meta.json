@@ -1,0 +1,14 @@
+{
+  "title": "No account is in a group that is root in disguise",
+  "category": "Accounts",
+  "severity": "medium",
+  "description": "Checks that no account belongs to docker, lxd, incus-admin, or disk.",
+  "rationale": "Membership of these groups is root access without a password, without sudo's log, and without anything prompting you. Anyone in docker can run `docker run -v /:/host` and edit any file on the system; lxd and incus-admin allow the same through privileged containers; disk gives raw read and write access to the drives underneath every file permission. So any malware that runs as your account, from a malicious npm package to a browser exploit, is silently root.",
+  "remediation": [
+    "Remove the account from the group: `sudo gpasswd -d USER docker`, then log out and back in.",
+    "Run Docker through sudo instead (`sudo docker ...`), so each use asks for your password and is logged, or switch to rootless Docker (`dockerd-rootless-setuptool.sh install`) or Podman, which runs containers as you.",
+    "Nothing on a normal desktop needs the disk group; use udisks (the file manager) or sudo for disk tools."
+  ],
+  "lynis": [],
+  "cis": []
+}

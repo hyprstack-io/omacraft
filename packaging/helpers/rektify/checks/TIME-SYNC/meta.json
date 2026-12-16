@@ -1,0 +1,14 @@
+{
+  "title": "The clock is synchronized over the network",
+  "category": "Services",
+  "severity": "low",
+  "description": "Checks that systemd-timesyncd (or chrony/ntpd) keeps the clock in sync.",
+  "rationale": "TLS certificates, 2FA codes, Kerberos, and log timelines all depend on a correct clock. A skewed clock breaks security checks or makes forensics unreliable.",
+  "remediation": [
+    "Turn on network time sync: `sudo timedatectl set-ntp true`.",
+    "Check it: `timedatectl status` should say 'System clock synchronized: yes' after a minute."
+  ],
+  "fixSummary": "Runs timedatectl set-ntp true, which enables systemd-timesyncd.",
+  "lynis": ["TIME-3104"],
+  "cis": ["Ensure time synchronization is in use"]
+}

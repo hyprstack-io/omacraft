@@ -1,0 +1,15 @@
+{
+  "title": "System logs survive a reboot",
+  "category": "Logging",
+  "severity": "low",
+  "description": "Checks that systemd-journald stores logs on disk (Storage=persistent, or auto with /var/log/journal present).",
+  "rationale": "If logs are kept only in memory, every trace of what happened (logins, sudo, crashes, an intrusion) disappears at the next reboot.",
+  "remediation": [
+    "Create /etc/systemd/journald.conf.d/90-hyprsec.conf containing:\n  [Journal]\n  Storage=persistent",
+    "Apply it: `sudo systemctl restart systemd-journald`.",
+    "Check: `journalctl --list-boots` should list previous boots after the next reboot."
+  ],
+  "fixSummary": "Writes /etc/systemd/journald.conf.d/90-hyprsec.conf with Storage=persistent and restarts journald.",
+  "lynis": ["LOGG-2138"],
+  "cis": ["Ensure journald is configured to write logfiles to persistent disk"]
+}

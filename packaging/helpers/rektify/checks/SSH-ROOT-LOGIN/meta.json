@@ -1,0 +1,15 @@
+{
+  "title": "SSH does not allow root to log in",
+  "category": "SSH",
+  "severity": "high",
+  "description": "Checks the effective PermitRootLogin setting of the OpenSSH server (sshd -T).",
+  "rationale": "root exists on every Linux box, so it is the first name attackers try. Logging in as yourself and then using sudo leaves a trail and needs two secrets.",
+  "remediation": [
+    "Create /etc/ssh/sshd_config.d/05-hyprsec-root.conf containing `PermitRootLogin no` (`sudo nano` it).",
+    "Check the config: `sudo sshd -t`, then apply: `sudo systemctl reload sshd`.",
+    "Files in sshd_config.d are read in name order and the first value wins, which is why the name starts with 05."
+  ],
+  "fixSummary": "Writes /etc/ssh/sshd_config.d/05-hyprsec-root.conf (PermitRootLogin no), validates with sshd -t, and reloads sshd if running.",
+  "lynis": ["SSH-7408"],
+  "cis": ["Ensure SSH root login is disabled"]
+}

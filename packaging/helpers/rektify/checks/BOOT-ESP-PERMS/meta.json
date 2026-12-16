@@ -1,0 +1,14 @@
+{
+  "title": "The EFI system partition is not world-readable",
+  "category": "Boot & Disk",
+  "severity": "low",
+  "description": "Checks the mount options of the FAT-formatted boot partition (/boot or /efi) for fmask/dmask (or umask) of 0077.",
+  "rationale": "FAT has no permissions, so the mount options decide who can read it. World-readable boot files expose the bootloader config and, with systemd-boot, the random seed file used to seed the kernel's random number generator.",
+  "remediation": [
+    "Open /etc/fstab with `sudo nano /etc/fstab` and find the line for /boot (type vfat).",
+    "In its options column, change `fmask=0022,dmask=0022` (or add) to `fmask=0077,dmask=0077`.",
+    "Apply it: `sudo umount /boot && sudo mount /boot` (or reboot), then re-run this audit."
+  ],
+  "lynis": [],
+  "cis": ["Ensure permissions on bootloader config are configured"]
+}

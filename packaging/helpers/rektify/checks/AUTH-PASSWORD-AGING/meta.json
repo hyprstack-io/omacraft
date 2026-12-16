@@ -1,0 +1,14 @@
+{
+  "title": "Password expiry is configured",
+  "category": "Accounts",
+  "severity": "info",
+  "description": "Checks PASS_MAX_DAYS in /etc/login.defs is 365 or less.",
+  "rationale": "Lynis and CIS ask for password expiry. Current NIST guidance (SP 800-63B) advises against forced rotation for personal machines with strong passwords, so this is informational and does not lower your score.",
+  "remediation": [
+    "If your policy requires it, edit /etc/login.defs and set `PASS_MAX_DAYS 365`, `PASS_MIN_DAYS 1`, `PASS_WARN_AGE 14`.",
+    "These apply to new accounts. For existing ones: `sudo chage --maxdays 365 --mindays 1 --warndays 14 USER`."
+  ],
+  "fixSummary": "Sets PASS_MAX_DAYS 365, PASS_MIN_DAYS 1, and PASS_WARN_AGE 14 in /etc/login.defs (new accounts only).",
+  "lynis": ["AUTH-9286"],
+  "cis": ["Ensure password expiration is 365 days or less"]
+}
