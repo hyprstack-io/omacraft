@@ -50,6 +50,7 @@ Flickable {
                         model: [
                             { id: "self", label: "This computer" },
                             { id: "lan", label: "My network" + (scanner.localNetworks.length ? " (" + scanner.localNetworks.join(", ") + ")" : "") },
+                            { id: "gateway", label: "My router" },
                             { id: "custom", label: "An address or range" }
                         ]
                         delegate: RadioButton {
@@ -119,6 +120,58 @@ Flickable {
             }
         }
 
+        // Network health: is it this computer, the router, the internet or DNS?
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: healthCol.implicitHeight + 24
+            radius: 8
+            color: Style.surface
+            border.color: Style.border
+            ColumnLayout {
+                id: healthCol
+                x: 14; y: 12
+                width: parent.width - 28
+                spacing: 8
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 2
+                        Text { textFormat: Text.PlainText; text: "Network health"; color: Style.text; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Text {
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                            wrapMode: Text.Wrap
+                            text: netdiag.verdict !== "" ? netdiag.verdict
+                                  : "Something not loading? This checks, in order, your connection, the router, the internet, DNS, a captive portal and the packet size, and stops where it breaks."
+                            color: netdiag.verdict !== "" ? Style.text : Style.muted
+                            font.pixelSize: 12
+                        }
+                    }
+                    ActionButton { primary: !netdiag.running; text: netdiag.running ? "Stop" : "Check my connection"; onClicked: netdiag.running ? netdiag.cancel() : netdiag.run() }
+                }
+                Repeater {
+                    model: netdiag.steps
+                    delegate: RowLayout {
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 10
+                        Text {
+                            Layout.preferredWidth: 16
+                            textFormat: Text.PlainText
+                            text: ({ ok: "✓", warn: "!", fail: "✗", running: "…", skip: "–", pending: "·" })[modelData.status] || "·"
+                            color: ({ ok: Style.good, warn: Style.warn, fail: Style.bad, running: theme.accent })[modelData.status] || Style.faint
+                            font.pixelSize: 14
+                            font.weight: Font.Bold
+                        }
+                        Text { Layout.preferredWidth: 150; textFormat: Text.PlainText; text: modelData.label; color: modelData.status === "skip" || modelData.status === "pending" ? Style.faint : Style.text; font.pixelSize: 13 }
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; wrapMode: Text.Wrap; text: modelData.detail; color: modelData.status === "fail" ? Style.bad : Style.muted; font.pixelSize: 12 }
+                    }
+                }
+            }
+        }
+
         // nmap presets: one click each, against the target chosen above.
         RowLayout {
             Layout.fillWidth: true
@@ -128,21 +181,32 @@ Flickable {
             Text {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
-                text: scanner.nmapInstalled ? "Run against: " + (view.targetMode === "custom" ? (view.target || "an address") : view.targetMode === "lan" ? "my network" : "this computer")
+                text: scanner.nmapInstalled ? "Run against: " + (view.targetMode === "custom" ? (view.target || "an address") : view.targetMode === "lan" ? "my network" : view.targetMode === "gateway" ? "your router" : "this computer")
                                             : "nmap isn't installed"
                 color: Style.muted
                 font.pixelSize: 12
                 elide: Text.ElideRight
             }
         }
+        Repeater {
+            model: [
+                { id: "Discover", label: "What's there" },
+                { id: "Audit", label: "Security audits" },
+                { id: "Devices", label: "One kind of device or service" }
+            ]
+            delegate: ColumnLayout {
+                id: groupCol
+                required property var modelData
+                Layout.fillWidth: true
+                spacing: 8
+                Text { textFormat: Text.PlainText; text: groupCol.modelData.label.toUpperCase(); color: Style.faint; font.pixelSize: 11; font.letterSpacing: 1; Layout.topMargin: 4 }
         GridLayout {
-            id: presetGrid
             Layout.fillWidth: true
             columns: Math.max(1, Math.floor(width / 280))
             columnSpacing: 10
             rowSpacing: 10
             Repeater {
-                model: scanner.presets
+                model: scanner.presets.filter(p => p.group === groupCol.modelData.id)
                 delegate: Rectangle {
                     id: presetCard
                     required property var modelData
@@ -180,6 +244,8 @@ Flickable {
                         onClicked: scanner.runPreset(presetCard.modelData.id, view.target)
                     }
                 }
+            }
+        }
             }
         }
 

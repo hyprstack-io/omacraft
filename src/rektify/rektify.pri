@@ -22,6 +22,7 @@ HEADERS += \
     $$PWD/rk_idsengine.h \
     $$PWD/rk_ids.h \
     $$PWD/rk_privacy.h \
+    $$PWD/rk_netdiag.h \
 
 SOURCES += \
     $$PWD/rk_backend.cpp \
@@ -45,5 +46,6 @@ SOURCES += \
     $$PWD/rk_idsengine.cpp \
     $$PWD/rk_ids.cpp \
     $$PWD/rk_privacy.cpp \
+    $$PWD/rk_netdiag.cpp \
 
 RESOURCES += $$PWD/rektify.qrc

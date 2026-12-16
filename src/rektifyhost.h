@@ -10,6 +10,7 @@ class Backend;
 class Hub;
 class Ids;
 class Privacy;
+class NetDiag;
 class Isolation;
 class Network;
 class PortScanner;
@@ -92,6 +93,7 @@ private:
     std::unique_ptr<Isolation> m_isolation;
     std::unique_ptr<Ids> m_ids;
     std::unique_ptr<Privacy> m_privacy;
+    std::unique_ptr<NetDiag> m_netdiag;
     // Last, so it goes first: it points at the objects above.
     std::unique_ptr<SecurityReport> m_report;
     QPointer<QQmlContext> m_context;

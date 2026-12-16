@@ -13,6 +13,8 @@
 #include "rektify/rk_backend.h"
 #include "rektify/rk_ids.h"
 #include "rektify/rk_privacy.h"
+#include "rektify/rk_netdiag.h"
+#include "rektify/rk_isolation.h"
 #include "rektify/rk_idsengine.h"
 
 using namespace IdsEngine;
@@ -285,6 +287,52 @@ private slots:
         QCOMPARE(all, QStringList({".proxychains/proxychains.conf", ".proxychains/proxychains.conf.bak"}));
         // Only text from proxychainsConfig is accepted.
         QVERIFY(!privacy.installProxychains("socks4 6.6.6.6 1\n").isEmpty());
+    }
+
+    void pingOutputParses() {
+        const QString ok = "PING 9.9.9.9 (9.9.9.9) 56(84) bytes of data.\n"
+                           "64 bytes from 9.9.9.9: icmp_seq=1 ttl=58 time=11.2 ms\n\n"
+                           "--- 9.9.9.9 ping statistics ---\n"
+                           "4 packets transmitted, 3 received, 25% packet loss, time 3004ms\n"
+                           "rtt min/avg/max/mdev = 11.234/12.500/14.001/1.020 ms\n";
+        const QVariantMap p = NetDiag::parsePing(ok);
+        QCOMPARE(p.value("sent").toInt(), 4);
+        QCOMPARE(p.value("received").toInt(), 3);
+        QCOMPARE(p.value("loss").toDouble(), 25.0);
+        QCOMPARE(p.value("avgMs").toDouble(), 12.5);
+        const QVariantMap none = NetDiag::parsePing("3 packets transmitted, 0 received, +3 errors, 100% packet loss, time 2003ms\n");
+        QCOMPARE(none.value("received").toInt(), 0);
+        QCOMPARE(none.value("loss").toDouble(), 100.0);
+        QVERIFY(!none.contains("avgMs"));
+        QVERIFY(NetDiag::parsePing("ping: connect: Network is unreachable").isEmpty());
+    }
+
+    void tracepathPmtuParses() {
+        QCOMPARE(NetDiag::parseTracepathPmtu(" 1?: [LOCALHOST]                      pmtu 1500\n"
+                                             " 1:  _gateway                                            2.105ms\n"
+                                             " 2:  10.20.0.1                                           9.876ms pmtu 1492\n"
+                                             "     Resume: pmtu 1492 hops 9 back 9 \n"), 1492);
+        QCOMPARE(NetDiag::parseTracepathPmtu(" 1?: [LOCALHOST]   pmtu 1500\n 1:  no reply\n"), 1500);
+        QCOMPARE(NetDiag::parseTracepathPmtu("tracepath: 9.9.9.9: Name or service not known"), -1);
+    }
+
+    void isolationSuggestsPerApp() {
+        const QVariantMap firefox = Isolation::suggest("Firefox", "firefox", "Network;WebBrowser;");
+        QVERIFY(firefox.value("network").toBool());
+        QCOMPARE(firefox.value("home").toString(), QString("none"));
+        QCOMPARE(firefox.value("writable").toString(), QString("~/Downloads"));
+        QVERIFY(!firefox.value("reason").toString().isEmpty());
+        const QVariantMap evince = Isolation::suggest("Document Viewer", "org.gnome.Evince", "GNOME;GTK;Office;Viewer;");
+        QVERIFY(!evince.value("network").toBool());
+        QVERIFY(evince.value("readable").toString().contains("~/Documents"));
+        // Known by name even without categories; unknown apps get the most
+        // careful suggestion, never full home access.
+        QVERIFY(Isolation::suggest("Signal", "signal-desktop", "").value("network").toBool());
+        const QVariantMap unknown = Isolation::suggest("Thing", "thing", "");
+        QVERIFY(!unknown.value("network").toBool());
+        QVERIFY(unknown.value("home").toString() != "full");
+        for (const auto &key : {"network", "gui", "audio", "gpu", "dbus", "home", "writable", "readable", "reason"})
+            QVERIFY2(unknown.contains(key), key);
     }
 
     void idsReportsMissingSuricata() {

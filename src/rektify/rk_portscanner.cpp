@@ -1,5 +1,7 @@
 #include "rk_portscanner.h"
 
+#include "rk_idsengine.h"
+
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -48,37 +50,81 @@ QString scriptText(const QString &text) {
 }
 
 // The nmap presets. Every one uses TCP connect scans (-sT): no raw packets,
-// so no administrator rights. Scripts are from nmap's "safe" set only.
+// so no administrator rights. Scripts are from nmap's "safe" set, plus
+// "version" scripts (part of -sV) and one named exception: ssl-enum-ciphers,
+// "intrusive" only for its many handshakes. nmapPresetScriptsAreSafe checks
+// this against the installed script.db.
 struct Preset {
     const char *id, *label, *detail;
     QStringList args;
     bool oneHost;
     int minutes;
+    const char *group;
 };
 const QVector<Preset> &presetTable() {
     static const QVector<Preset> table{
+        // -- What's there ----------------------------------------------
         {"discover", "Find devices", "Lists every device that answers, with its name. Fast; no ports.",
-         {"-sn", "-T4"}, false, 5},
+         {"-sn", "-T4"}, false, 5, "Discover"},
+        {"watch", "New-device watch", "Compares the devices on your network with the ones you accepted last time.",
+         {"-sn", "-T4"}, false, 5, "Discover"},
         {"quick", "Quick check", "The 100 most common ports on each device. A minute or two for a home network.",
-         {"-sT", "-T4", "-F", "--open"}, false, 15},
+         {"-sT", "-T4", "-F", "--open"}, false, 15, "Discover"},
         {"services", "Services and versions", "The 1000 most common ports, and what software answers on each.",
-         {"-sT", "-sV", "-T4", "--top-ports", "1000", "--open"}, false, 20},
+         {"-sT", "-sV", "-T4", "--top-ports", "1000", "--open"}, false, 20, "Discover"},
+        {"full", "Every TCP port", "All 65535 TCP ports on one address. Finds services hidden on unusual ports.",
+         {"-sT", "-T4", "-Pn", "--open", "-p-"}, true, 30, "Discover"},
+        // -- Security audits -------------------------------------------
         {"weak", "Weak and risky services",
          "Telnet, FTP with anonymous login, open SOCKS proxies, SMB without signing, RDP, VNC, databases and missing web security headers.",
          {"-sT", "-sV", "-T4", "--open", "-p",
           "21,22,23,25,80,110,135,139,143,445,1080,1433,1883,3306,3389,5432,5900,6379,8080,8888,9200,11211,27017",
           "--script", "ftp-anon,telnet-encryption,ssh2-enum-algos,smb2-security-mode,smb-security-mode,rdp-enum-encryption,"
                       "vnc-info,socks-auth-info,http-security-headers,http-cors"},
-         false, 20},
-        {"tls", "TLS and certificates", "Certificates (self-signed, expired) and weak TLS versions or ciphers on encrypted ports.",
-         {"-sT", "-T4", "--open", "-p", "443,465,636,853,993,995,5986,8443,9443", "--script", "ssl-cert,ssl-enum-ciphers"},
-         false, 20},
+         false, 20, "Audit"},
+        {"tls", "TLS and certificates",
+         "Certificates (self-signed, expired, or a key known to be public), weak TLS versions or ciphers, and weak Diffie-Hellman groups on encrypted ports. Listing ciphers makes many connections to each port.",
+         {"-sT", "-T4", "--open", "-p", "443,465,636,853,993,995,5986,8443,9443", "--script",
+          "ssl-cert,ssl-enum-ciphers,ssl-dh-params,ssl-known-key"},
+         false, 20, "Audit"},
         {"vuln", "Known vulnerabilities", "nmap's safe vulnerability scripts against the 200 most common ports. Never exploits anything.",
-         {"-sT", "-sV", "-T4", "--open", "--top-ports", "200", "--script", "vuln and safe"}, false, 30},
-        {"full", "Every TCP port", "All 65535 TCP ports on one address. Finds services hidden on unusual ports.",
-         {"-sT", "-T4", "-Pn", "--open", "-p-"}, true, 30},
-        {"watch", "New-device watch", "Compares the devices on your network with the ones you accepted last time.",
-         {"-sn", "-T4"}, false, 5},
+         {"-sT", "-sV", "-T4", "--open", "--top-ports", "200", "--script", "vuln and safe"}, false, 30, "Audit"},
+        // -- One kind of device or service -----------------------------
+        {"router", "Your router",
+         "The router's admin pages, remote management (TR-069 on 7547), SSH or Telnet left on, and its DNS server. Pick \"Your router\" as the target.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "22,23,53,80,443,5000,7547,8080,8443,8291,49152", "--script",
+          "http-title,http-server-header,ssh-hostkey,dns-nsid,banner"},
+         false, 10, "Devices"},
+        {"web", "Web servers and dashboards",
+         "Every web server on the usual and dev ports: titles, server software, allowed methods, security headers, and exposed .git folders.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "80,443,3000,5000,5173,8000,8008,8080,8081,8443,8888,9000,9090,9443", "--script",
+          "http-title,http-headers,http-methods,http-server-header,http-robots.txt,http-generator,http-git,http-security-headers"},
+         false, 20, "Devices"},
+        {"files", "File sharing",
+         "SMB, FTP, NFS and rsync: anonymous FTP, old SMB versions, NFS exports anyone can mount.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "21,111,139,445,873,2049", "--script",
+          "ftp-anon,ftp-syst,smb-protocols,smb2-capabilities,smb-os-discovery,nfs-showmount,rpcinfo"},
+         false, 15, "Devices"},
+        {"remote", "Remote access",
+         "SSH, Telnet, RDP, VNC and WinRM: which are reachable, old SSH protocol 1, weak SSH algorithms and RDP encryption.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "22,23,2222,3389,5900,5901,5985,5986", "--script",
+          "ssh-hostkey,ssh2-enum-algos,sshv1,rdp-enum-encryption,vnc-info,telnet-encryption"},
+         false, 15, "Devices"},
+        {"iot", "Cameras, printers and smart devices",
+         "RTSP camera streams, MQTT brokers that let anyone read, printer ports and device web pages.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "23,80,443,515,554,631,1883,8000,8080,8554,8883,9100", "--script",
+          "rtsp-methods,mqtt-subscribe,http-title,banner"},
+         false, 15, "Devices"},
+        {"databases", "Databases and caches",
+         "MySQL, PostgreSQL, SQL Server, MongoDB, Redis, Memcached and Elasticsearch that answer without a password.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "1433,3306,5432,5984,6379,9042,9200,11211,27017", "--script",
+          "mysql-info,redis-info,mongodb-info,ms-sql-info,memcached-info"},
+         false, 15, "Devices"},
+        {"mail", "Mail servers",
+         "SMTP, POP3 and IMAP: what they offer, and their certificates.",
+         {"-sT", "-sV", "-T4", "--open", "-p", "25,110,143,465,587,993,995", "--script",
+          "smtp-commands,pop3-capabilities,imap-capabilities,ssl-cert"},
+         false, 15, "Devices"},
     };
     return table;
 }
@@ -211,6 +257,11 @@ void PortScanner::scan(const QString &target, const QString &ports) {
         targets = selfAddresses();
         if (targets.isEmpty())
             targets << "127.0.0.1";
+    } else if (target == "gateway") {
+        targets << gatewayAddress();
+        targets.removeAll(QString());
+        if (targets.isEmpty())
+            error = "No router: this computer has no default route right now.";
     } else if (target == "lan") {
         for (const auto &net : localNetworks())
             targets += Net::expandTargets(net, &error);
@@ -245,7 +296,8 @@ void PortScanner::scan(const QString &target, const QString &ports) {
         }
     }
 
-    m_lastTarget = target == "self" ? "this computer" : target == "lan" ? localNetworks().join(", ") : target;
+    m_lastTarget = target == "self" ? "this computer" : target == "lan" ? localNetworks().join(", ")
+                 : target == "gateway" ? "your router (" + targets.value(0) + ")" : target;
     m_running = true;
     m_done = 0;
     const bool local = target == "self";
@@ -426,6 +478,15 @@ void PortScanner::stop() {
     emit changed();
 }
 
+QString PortScanner::gatewayAddress() {
+    QFile route("/proc/net/route");
+    return route.open(QIODevice::ReadOnly) ? IdsEngine::defaultGateway(QString::fromUtf8(route.readAll())) : QString();
+}
+
+bool PortScanner::isTarget(const QString &target) {
+    return target == "self" || target == "lan" || target == "gateway";
+}
+
 void PortScanner::scanWithNmap(const QString &target) {
     runPreset("services", target);
 }
@@ -434,6 +495,13 @@ bool PortScanner::resolveTargets(const QString &target, QStringList *targets) {
     QString error;
     if (target == "self") {
         *targets = selfAddresses();
+    } else if (target == "gateway") {
+        const QString gw = gatewayAddress();
+        if (gw.isEmpty()) {
+            fail("No router: this computer has no default route right now.");
+            return false;
+        }
+        *targets = {gw};
     } else if (target == "lan") {
         *targets = localNetworks();
     } else {
@@ -471,7 +539,7 @@ QStringList PortScanner::presetArgs(const QString &preset, bool oneHost, QString
 QVariantList PortScanner::presets() const {
     QVariantList out;
     for (const auto &p : presetTable())
-        out << QVariantMap{{"id", p.id}, {"label", p.label}, {"detail", p.detail}, {"oneHost", p.oneHost},
+        out << QVariantMap{{"id", p.id}, {"label", p.label}, {"detail", p.detail}, {"oneHost", p.oneHost}, {"group", p.group},
                            {"command", "nmap " + p.args.join(' ')}};
     return out;
 }
@@ -502,7 +570,7 @@ void PortScanner::runPreset(const QString &preset, const QString &target) {
     for (const auto &a : selfAddresses())
         m_selfAddresses.insert(a);
     m_lastPreset = preset;
-    m_lastTarget = target == "self" ? "this computer" : targets.join(", ");
+    m_lastTarget = target == "self" ? "this computer" : target == "gateway" ? "your router (" + targets.value(0) + ")" : targets.join(", ");
     m_running = true;
     m_total = 0;
     m_phase = QString("nmap: %1…").arg(QString(p->label).toLower());

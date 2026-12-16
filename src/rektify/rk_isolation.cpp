@@ -144,3 +144,71 @@ QString Isolation::install(const QString &path, const QString &content) {
     refresh();
     return {};
 }
+
+QVariantMap Isolation::suggest(const QString &name, const QString &slug, const QString &categories) {
+    const QString id = (slug + " " + name).toLower();
+    const QStringList cats = categories.split(';', Qt::SkipEmptyParts);
+    auto named = [&id](std::initializer_list<const char *> words) {
+        for (const char *w : words)
+            if (id.contains(QLatin1String(w)))
+                return true;
+        return false;
+    };
+    auto cat = [&cats](std::initializer_list<const char *> wanted) {
+        for (const char *c : wanted)
+            if (cats.contains(QLatin1String(c)))
+                return true;
+        return false;
+    };
+    // The careful default: nothing it doesn't need.
+    QVariantMap s{{"network", false}, {"gui", true},     {"audio", false},   {"gpu", true},
+                  {"dbus", false},    {"home", "none"},  {"writable", ""},   {"readable", ""},
+                  {"reason", "Not an app REKTify knows: start with nothing and allow only what breaks."}};
+    auto set = [&s](bool network, bool audio, const char *home, const char *writable, const char *readable, const char *reason) {
+        s["network"] = network;
+        s["audio"] = audio;
+        s["home"] = QString(home);
+        s["writable"] = QString(writable);
+        s["readable"] = QString(readable);
+        s["reason"] = QString(reason);
+    };
+    if (named({"firefox", "librewolf", "chromium", "chrome", "brave", "vivaldi", "zen", "epiphany", "qutebrowser"})
+        || cat({"WebBrowser"})) {
+        set(true, true, "none", "~/Downloads", "",
+            "A browser runs code from every site it opens: give it the network and Downloads, and hide the rest of your home, "
+            "so an exploited tab can't read ~/.ssh or your documents.");
+    } else if (named({"thunderbird", "evolution", "geary", "betterbird"}) || cat({"Email"})) {
+        set(true, false, "none", "~/Downloads", "",
+            "Mail opens attachments from strangers: network for the server, Downloads for saving, nothing else.");
+    } else if (named({"signal", "discord", "telegram", "element", "slack", "zoom", "teams", "whatsapp"})
+               || cat({"Chat", "InstantMessaging", "VideoConference"})) {
+        set(true, true, "none", "~/Downloads", "~/Pictures",
+            "A chat app needs the network, sound and a place to save files; it has no reason to see the rest of your home.");
+    } else if (named({"transmission", "qbittorrent", "deluge", "fragments"}) || cat({"P2P", "FileTransfer"})) {
+        set(true, false, "none", "~/Downloads", "",
+            "Talks to strangers all day: network and Downloads only.");
+    } else if (named({"evince", "okular", "zathura", "papers", "atril", "mupdf", "sioyek", "foliate"}) || cat({"Viewer"})) {
+        set(false, false, "none", "", "~/Documents ~/Downloads",
+            "A document viewer never needs the network: a malicious PDF then has nowhere to send anything. It only reads.");
+    } else if (named({"mpv", "vlc", "celluloid", "totem", "showtime", "haruna"}) || cat({"Video", "Player"})) {
+        set(false, true, "none", "", "~/Videos ~/Music ~/Downloads",
+            "Media files are a common exploit carrier; a player needs sound and to read your media, not the network.");
+    } else if (named({"imv", "eog", "loupe", "gwenview", "feh", "nomacs", "gimp", "krita", "inkscape", "darktable"})
+               || cat({"Graphics", "2DGraphics", "RasterGraphics", "Photography"})) {
+        set(false, false, "none", "~/Pictures", "",
+            "Images and drawings: Pictures to work in, no network.");
+    } else if (named({"libreoffice", "onlyoffice", "abiword", "gnumeric", "calligra"}) || cat({"Office", "WordProcessor", "Spreadsheet"})) {
+        set(false, false, "none", "~/Documents", "~/Downloads",
+            "Office files carry macros: work in Documents, read what you downloaded, and keep it off the network.");
+    } else if (named({"steam", "lutris", "heroic", "bottles"}) || cat({"Game"})) {
+        set(true, true, "none", "~/Games", "",
+            "Games and launchers run a lot of third-party code: network and sound, their own folder, nothing personal.");
+    } else if (named({"code", "codium", "zed", "neovide", "sublime", "jetbrains", "idea", "pycharm"}) || cat({"IDE", "Development"})) {
+        set(true, false, "readonly", "~/Work ~/Projects", "",
+            "Editors run extensions with your rights: let it write your projects, read the rest, and keep ~/.ssh out of reach.");
+    } else if (named({"spotify", "rhythmbox", "lollypop", "amberol"}) || cat({"Audio", "Music"})) {
+        set(true, true, "none", "", "~/Music",
+            "Music: sound and your Music folder; streaming apps need the network.");
+    }
+    return s;
+}

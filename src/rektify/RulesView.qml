@@ -19,6 +19,41 @@ Flickable {
     property string shownTool: ""
 
     // From a checklist entry or the open-ports view.
+    // REKTify's suggestion for one rule, from what it does so far: shown as
+    // placeholder text and a "Suggested" line, never filled in for you.
+    function suggestFor(r) {
+        const lan = scanner.localNetworks[0] || "192.168.1.0/24"
+        const ports = (r.ports || "").split(",").map(p => p.trim())
+        const risky = ["3306", "5432", "6379", "27017", "9200", "11211", "2375", "5984"]
+        let out = { ports: "22 or 80,443", source: "anywhere, or " + lan, comment: "why", note: "" }
+        if (r.direction === "in" && (r.action === "allow" || r.action === "limit")) {
+            out.ports = "22"
+            out.source = lan
+            out.comment = r.action === "limit" ? "slow down ssh guessing" : "ssh from my network"
+            if (ports.some(p => risky.indexOf(p) >= 0))
+                out.note = "Databases, caches and Docker's API (2375) should never be reachable from the network: bind them to 127.0.0.1 instead of opening a port."
+            else if (r.action === "allow" && (r.source || "") === "")
+                out.note = "An empty address opens this to everyone who can reach you, on public Wi-Fi too. Suggested: " + lan + " (your network only)."
+            else if (r.action === "limit")
+                out.note = "limit allows six new connections in 30 seconds per address (ufw): right for SSH, wrong for a web server."
+        } else if (r.direction === "in") {
+            out.ports = "23,445,3389"
+            out.source = "anywhere"
+            out.comment = "close telnet, smb, rdp"
+            out.note = r.action === "reject" ? "reject answers at once (good on your own network); deny drops silently, which tells a scanner less." : ""
+        } else if (r.action === "reject" || r.action === "deny") {
+            out.ports = "25"
+            out.source = "anywhere"
+            out.comment = "no direct mail"
+            out.note = "Blocking outgoing 25 stops malware on this computer from sending spam directly; your mail app uses 465 or 587."
+        } else {
+            out.note = "Outgoing traffic is allowed by default; an outgoing allow rule only matters with a default-deny outgoing policy."
+        }
+        if (r.proto === "any" && (r.ports || "") !== "")
+            out.note = "Ports need tcp or udp: with \"any\", iptables and nftables can't match a port."
+        return out
+    }
+
     function prefill(spec) {
         mode = spec.dns ? "dns" : "firewall"
         if (!spec.dns)
@@ -78,6 +113,41 @@ Flickable {
                   : "Settings that make DNS lookups private and verified: DNS over TLS to a resolver you choose, DNSSEC validation, and no LLMNR answers from other machines. Pick the resolver this computer uses (Omarchy uses systemd-resolved)."
         }
 
+        // Best practice, before any rule.
+        Rectangle {
+            visible: view.mode === "firewall"
+            Layout.fillWidth: true
+            implicitHeight: bestCol.implicitHeight + 24
+            radius: 8
+            color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.06)
+            border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35)
+            ColumnLayout {
+                id: bestCol
+                x: 14; y: 12
+                width: parent.width - 28
+                spacing: 5
+                Text { textFormat: Text.PlainText; text: "Good firewall practice"; color: Style.text; font.pixelSize: 14; font.weight: Font.DemiBold }
+                Repeater {
+                    model: [
+                        "Deny incoming and allow outgoing by default (ufw default deny incoming), then open only what this computer serves.",
+                        "Open a port to your own network, not to everyone: an empty address means anyone who can reach you, on café Wi-Fi too.",
+                        "Rate-limit SSH (limit 22/tcp) and use keys, not passwords.",
+                        "Never open databases, caches, Docker's API (2375) or admin panels; bind them to 127.0.0.1. Docker's published ports go around ufw.",
+                        "Log what's dropped (ufw logging low): REKTify's IDS reads those lines to spot port scans.",
+                        "Cover IPv6 too: ufw does when IPV6=yes in /etc/default/ufw; iptables needs ip6tables.",
+                        "Greyed text in a rule's fields is REKTify's suggestion for that kind of rule. Nothing is filled in for you: type it to use it."
+                    ]
+                    delegate: RowLayout {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text { text: "•"; color: theme.accent; font.pixelSize: 13; Layout.alignment: Qt.AlignTop }
+                        Text { Layout.fillWidth: true; textFormat: Text.PlainText; wrapMode: Text.Wrap; text: modelData; color: Style.muted; font.pixelSize: 12 }
+                    }
+                }
+            }
+        }
+
         // Firewall rules.
         Repeater {
             model: view.mode === "firewall" ? view.rules : []
@@ -85,6 +155,7 @@ Flickable {
                 id: ruleCard
                 required property var modelData
                 required property int index
+                readonly property var sugg: view.suggestFor(modelData)
                 Layout.fillWidth: true
                 implicitHeight: ruleGrid.implicitHeight + 24
                 radius: 8
@@ -121,14 +192,14 @@ Flickable {
                     }
                     TextField {
                         text: ruleCard.modelData.ports
-                        placeholderText: "22 or 80,443"
+                        placeholderText: ruleCard.sugg.ports
                         font.family: Style.mono
-                        Layout.preferredWidth: 120
+                        Layout.preferredWidth: 190
                         onTextEdited: view.setRule(ruleCard.index, "ports", text)
                     }
                     TextField {
                         text: ruleCard.modelData.source
-                        placeholderText: "anywhere, or 192.168.1.0/24"
+                        placeholderText: ruleCard.sugg.source
                         font.family: Style.mono
                         Layout.fillWidth: true
                         onTextEdited: view.setRule(ruleCard.index, "source", text)
@@ -142,14 +213,24 @@ Flickable {
                     }
                     TextField {
                         text: ruleCard.modelData.comment
-                        placeholderText: "why"
-                        Layout.preferredWidth: 160
+                        placeholderText: ruleCard.sugg.comment
+                        Layout.preferredWidth: 240
                         onTextEdited: view.setRule(ruleCard.index, "comment", text)
                     }
                     ActionButton {
                         text: "Remove"
                         enabled: view.rules.length > 1
                         onClicked: { const c = view.rules.slice(); c.splice(ruleCard.index, 1); view.rules = c }
+                    }
+                    Text {
+                        visible: ruleCard.sugg.note !== ""
+                        Layout.columnSpan: 8
+                        Layout.fillWidth: true
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: "Suggested: " + ruleCard.sugg.note
+                        color: Style.warn
+                        font.pixelSize: 12
                     }
                 }
             }

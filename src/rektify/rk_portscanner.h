@@ -29,7 +29,7 @@ class PortScanner : public QObject {
     Q_PROPERTY(QString lastTarget READ lastTarget NOTIFY changed)
     Q_PROPERTY(QStringList localNetworks READ localNetworks CONSTANT)
     Q_PROPERTY(bool nmapInstalled READ nmapInstalled NOTIFY changed)
-    // nmap presets: [{id, label, detail, command, oneHost}], and the last one run.
+    // nmap presets: [{id, label, detail, command, oneHost, group}], and the last one run.
     Q_PROPERTY(QVariantList presets READ presets CONSTANT)
     Q_PROPERTY(QString lastPreset READ lastPreset NOTIFY changed)
     // The "new devices" watch: {baselineAt, baselineCount, added: [..], gone: [..], recorded}.
@@ -84,6 +84,10 @@ public:
     // nmap's arguments for a preset (without targets and -oX), or empty with
     // an error. oneHost: the target is a single address.
     static QStringList presetArgs(const QString &preset, bool oneHost, QString *error);
+    // The named targets: "self", "lan" and "gateway" (the router).
+    static bool isTarget(const QString &target);
+    // The router (the default route's gateway), or empty.
+    static QString gatewayAddress();
     // The watch result: what's in `now` and not in `baseline`, and the reverse.
     static QVariantMap compareWatch(const QVariantMap &baseline, const QVector<Host> &now);
     // ~/.local/state/rektify/lan-baseline.json; tests point it elsewhere.

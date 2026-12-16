@@ -849,6 +849,49 @@ private slots:
         QVERIFY(!PortScanner::presetArgs("discover", true, &error).contains("-Pn"));
     }
 
+    void nmapPresetScriptsAreSafe() {
+        // Every script a preset names is in nmap's "safe" category, checked
+        // against the installed script.db rather than a list kept here.
+        PortScanner scanner;
+        QStringList ids;
+        for (const auto &v : scanner.presets()) {
+            const QVariantMap p = v.toMap();
+            ids << p.value("id").toString();
+            QVERIFY2(!p.value("group").toString().isEmpty(), qPrintable(p.value("id").toString() + " has no group"));
+        }
+        for (const char *id : {"router", "web", "files", "remote", "iot", "databases", "mail"})
+            QVERIFY2(ids.contains(id), id);
+        QString error;
+        const QStringList tls = PortScanner::presetArgs("tls", true, &error);
+        QVERIFY(tls.join(' ').contains("ssl-dh-params") && tls.join(' ').contains("ssl-known-key"));
+        QVERIFY(PortScanner::isTarget("gateway"));
+        QFile db("/usr/share/nmap/scripts/script.db");
+        if (!db.open(QIODevice::ReadOnly))
+            QSKIP("nmap isn't installed");
+        // "version" scripts only run with -sV and send nothing beyond it.
+        // ssl-enum-ciphers is nmap's "intrusive" only because it makes many
+        // TLS handshakes; it is the one way to find weak ciphers, and the
+        // TLS preset says so.
+        const QSet<QString> exceptions{"ssl-enum-ciphers"};
+        QHash<QString, bool> safe;
+        static const QRegularExpression entry("filename = \"([^\"]+)\\.nse\", categories = \\{([^}]*)\\}");
+        for (auto it = entry.globalMatch(QString::fromUtf8(db.readAll())); it.hasNext();) {
+            const auto m = it.next();
+            safe.insert(m.captured(1), m.captured(2).contains("\"safe\"") || m.captured(2).trimmed() == "\"version\",");
+        }
+        QVERIFY(safe.size() > 400);
+        for (const QString &id : ids) {
+            const QStringList args = PortScanner::presetArgs(id, true, &error);
+            const int s = args.indexOf("--script");
+            if (s < 0 || args[s + 1] == "vuln and safe")
+                continue;
+            for (const QString &script : args[s + 1].split(',')) {
+                QVERIFY2(safe.contains(script), qPrintable(id + ": no script " + script));
+                QVERIFY2(safe.value(script) || exceptions.contains(script), qPrintable(id + ": " + script + " isn't in the safe category"));
+            }
+        }
+    }
+
     void nmapPresetRefusesPublicTargets() {
         PortScanner scanner;
         if (!scanner.nmapInstalled())

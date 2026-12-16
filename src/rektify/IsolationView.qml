@@ -13,7 +13,11 @@ Item {
     property var output: ({})
     property string shownTool: "firejail"
     property string status: ""
-    property var opts: ({ network: true, gui: true, audio: false, gpu: true, dbus: false, home: "none", writable: "~/Downloads", readable: "" })
+    // Starts closed: nothing allowed, no folders. REKTify's suggestion for
+    // the app shows beside each choice and as placeholder text; you set it.
+    property var opts: ({ network: false, gui: true, audio: false, gpu: true, dbus: false, home: "none", writable: "", readable: "" })
+    property var sugg: ({})
+    function mark(key, value) { return view.sugg[key] === value ? "  · suggested" : "" }
 
     readonly property var t: isolation.tools
     readonly property var filtered: isolation.apps.filter(a => search.text === "" || a.name.toLowerCase().indexOf(search.text.toLowerCase()) >= 0
@@ -23,10 +27,8 @@ Item {
         app = a
         output = {}
         status = ""
-        const browser = (a.categories || "").indexOf("WebBrowser") >= 0 || (a.categories || "").indexOf("Network") >= 0
-        const media = (a.categories || "").indexOf("Audio") >= 0 || (a.categories || "").indexOf("Video") >= 0
-        opts = { network: browser || (a.categories || "").indexOf("Chat") >= 0, gui: true, audio: browser || media, gpu: true,
-                 dbus: false, home: "none", writable: "~/Downloads", readable: "" }
+        sugg = isolation.suggestion(a.name || "", a.slug || "", a.categories || "")
+        opts = { network: false, gui: true, audio: false, gpu: true, dbus: false, home: "none", writable: "", readable: "" }
     }
     function setOpt(key, value) {
         const c = Object.assign({}, opts)
@@ -142,22 +144,40 @@ Item {
                     text: "Firejail already ships a tuned profile for this app. The quickest sandbox is to start it as firejail " + (view.app ? view.app.exec.split("/").pop() : "") + ", or run sudo firecfg to do that for every app with a profile. Generate your own below to tighten it further."
                 }
 
+                Rectangle {
+                    visible: !!view.sugg.reason
+                    Layout.fillWidth: true
+                    implicitHeight: suggText.implicitHeight + 16
+                    radius: 6
+                    color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.08)
+                    border.color: Qt.rgba(theme.accent.r, theme.accent.g, theme.accent.b, 0.35)
+                    Text {
+                        id: suggText
+                        x: 10; y: 8
+                        width: parent.width - 20
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                        text: "Suggested for " + (view.app ? view.app.name : "this app") + ": " + (view.sugg.reason || "") + " The marks below show it; nothing is set until you choose."
+                        color: Style.muted
+                        font.pixelSize: 12
+                    }
+                }
                 SectionTitle { text: "What it may use" }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 4
-                    CheckBox { text: "Network"; checked: view.opts.network; onToggled: view.setOpt("network", checked) }
-                    CheckBox { text: "Windows (Wayland/X11)"; checked: view.opts.gui; onToggled: view.setOpt("gui", checked) }
-                    CheckBox { text: "Sound"; checked: view.opts.audio; onToggled: view.setOpt("audio", checked) }
-                    CheckBox { text: "GPU"; checked: view.opts.gpu; onToggled: view.setOpt("gpu", checked) }
-                    CheckBox { text: "Session D-Bus"; checked: view.opts.dbus; onToggled: view.setOpt("dbus", checked) }
+                    CheckBox { text: "Network" + view.mark("network", true); checked: view.opts.network; onToggled: view.setOpt("network", checked) }
+                    CheckBox { text: "Windows (Wayland/X11)" + view.mark("gui", true); checked: view.opts.gui; onToggled: view.setOpt("gui", checked) }
+                    CheckBox { text: "Sound" + view.mark("audio", true); checked: view.opts.audio; onToggled: view.setOpt("audio", checked) }
+                    CheckBox { text: "GPU" + view.mark("gpu", true); checked: view.opts.gpu; onToggled: view.setOpt("gpu", checked) }
+                    CheckBox { text: "Session D-Bus" + view.mark("dbus", true); checked: view.opts.dbus; onToggled: view.setOpt("dbus", checked) }
                 }
                 SectionTitle { text: "Your home folder" }
                 RowLayout {
                     spacing: 4
-                    RadioButton { text: "Hidden (empty home)"; checked: view.opts.home === "none"; onClicked: view.setOpt("home", "none") }
-                    RadioButton { text: "Read-only"; checked: view.opts.home === "readonly"; onClicked: view.setOpt("home", "readonly") }
-                    RadioButton { text: "Full access"; checked: view.opts.home === "full"; onClicked: view.setOpt("home", "full") }
+                    RadioButton { text: "Hidden (empty home)" + view.mark("home", "none"); checked: view.opts.home === "none"; onClicked: view.setOpt("home", "none") }
+                    RadioButton { text: "Read-only" + view.mark("home", "readonly"); checked: view.opts.home === "readonly"; onClicked: view.setOpt("home", "readonly") }
+                    RadioButton { text: "Full access" + view.mark("home", "full"); checked: view.opts.home === "full"; onClicked: view.setOpt("home", "full") }
                 }
                 GridLayout {
                     Layout.fillWidth: true
@@ -168,7 +188,7 @@ Item {
                     TextField {
                         Layout.fillWidth: true
                         text: view.opts.writable
-                        placeholderText: "~/Downloads ~/Documents/work"
+                        placeholderText: view.sugg.writable ? "suggested: " + view.sugg.writable : view.sugg.reason ? "suggested: nothing" : "~/Downloads ~/Documents/work"
                         font.family: Style.mono
                         onTextEdited: view.opts.writable = text
                     }
@@ -176,7 +196,7 @@ Item {
                     TextField {
                         Layout.fillWidth: true
                         text: view.opts.readable
-                        placeholderText: "~/Pictures /srv/shared"
+                        placeholderText: view.sugg.readable ? "suggested: " + view.sugg.readable : view.sugg.reason ? "suggested: nothing" : "~/Pictures /srv/shared"
                         font.family: Style.mono
                         onTextEdited: view.opts.readable = text
                     }

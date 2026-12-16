@@ -24,6 +24,14 @@ public:
     // Writes a generated Firejail profile or bubblewrap launcher to its
     // place in your home. Anything outside those two places is refused.
     Q_INVOKABLE QString install(const QString &path, const QString &content);
+    // What REKTify would suggest for an app, by its name, desktop id and
+    // categories: {network, gui, audio, gpu, dbus, home, writable, readable,
+    // reason}. The page shows these as suggestions; nothing is set for you.
+    // Unknown apps get the most careful one.
+    static QVariantMap suggest(const QString &name, const QString &slug, const QString &categories);
+    Q_INVOKABLE QVariantMap suggestion(const QString &name, const QString &slug, const QString &categories) const {
+        return suggest(name, slug, categories);
+    }
 
 signals:
     void changed();
