@@ -17,7 +17,7 @@ const ROOT = join(DOCS, "..");
 const git = (...args) => execFileSync("git", ["-C", ROOT, ...args], { encoding: "utf8" }).trim();
 
 // ── FIGlet fonts: keep docs' copy in step with omascii's ─────────────
-const FLF_SRC = join(ROOT, "plugins", "omascii", "vendor", "figlet", "fonts");
+const FLF_SRC = join(ROOT, "plugins", "omacraft.omascii", "vendor", "figlet", "fonts");
 const FLF = join(DOCS, "assets", "fonts", "flf");
 mkdirSync(FLF, { recursive: true });
 for (const f of readdirSync(FLF_SRC)) if (f.endsWith(".flf")) copyFileSync(join(FLF_SRC, f), join(FLF, f));

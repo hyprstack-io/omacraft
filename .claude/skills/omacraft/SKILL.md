@@ -26,7 +26,7 @@ The code is the source of truth. If something named here is gone, trust
 | `packaging/wazuh/` | The Wazuh docker kit (GPL-2.0, its LICENSE kept), deployed by `bin/omacraft-wazuh` |
 | `packaging/aur/PKGBUILD` | The package; `bin/stage DEST` lays out `/usr` for it and for `bin/install` |
 | `tests/` | One test binary (`tests/main.cpp` runs every suite) + `rektify_helper_tests.sh` + `hyprskin_palette_test.py` |
-| `docs/` | The GitHub Pages site; regenerate with `node docs/build.mjs` after a commit |
+| `docs/` | The GitHub Pages site; regenerate with `node docs/tools/build.mjs` after a commit (it reads HEAD) |
 
 ## Daily commands
 
