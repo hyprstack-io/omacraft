@@ -3,6 +3,7 @@
 // answers when Suricata isn't there.
 
 #include <QDir>
+#include <QDirIterator>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -11,6 +12,7 @@
 
 #include "rektify/rk_backend.h"
 #include "rektify/rk_ids.h"
+#include "rektify/rk_privacy.h"
 #include "rektify/rk_idsengine.h"
 
 using namespace IdsEngine;
@@ -239,6 +241,50 @@ private slots:
         backend.systemTask("ids-disable", "");
         QVERIFY(done.wait(5000));
         QCOMPARE(done.last().value(0).toString(), QString("task-ids-disable"));
+    }
+
+    void proxychainsConfigIsStrictWithProxyDns() {
+        const QString conf = Privacy::proxychainsConfig({});
+        const QStringList lines = conf.split('\n');
+        // Defaults: Tor's SOCKS port, every hop or nothing, names resolved
+        // by the proxy (no DNS leak).
+        QVERIFY(lines.contains("strict_chain"));
+        QVERIFY(!lines.contains("dynamic_chain"));
+        QVERIFY(lines.contains("proxy_dns"));
+        QVERIFY(lines.contains("remote_dns_subnet 224"));
+        QVERIFY(lines.contains("[ProxyList]"));
+        QCOMPARE(conf.trimmed().split('\n').last(), QString("socks5 127.0.0.1 9050"));
+        const QString dyn = Privacy::proxychainsConfig({{"chain", "dynamic"}, {"proxyDns", false}, {"host", "10.0.0.2"}, {"port", 1080}});
+        QVERIFY(dyn.split('\n').contains("dynamic_chain"));
+        QVERIFY(!dyn.split('\n').contains("proxy_dns"));
+        QVERIFY(dyn.trimmed().endsWith("socks5 10.0.0.2 1080"));
+        // Nothing can smuggle another line into the file.
+        QVERIFY(Privacy::proxychainsConfig({{"host", "127.0.0.1\nsocks4 6.6.6.6 1"}}).isEmpty());
+        QVERIFY(Privacy::proxychainsConfig({{"host", "evil host"}}).isEmpty());
+        QVERIFY(Privacy::proxychainsConfig({{"port", 0}}).isEmpty());
+        QVERIFY(Privacy::proxychainsConfig({{"port", 70000}}).isEmpty());
+        QVERIFY(Privacy::proxychainsConfig({{"chain", "random; rm"}}).isEmpty());
+    }
+
+    void proxychainsInstallOnlyWritesItsPath() {
+        QTemporaryDir home;
+        Privacy privacy(nullptr, home.path());
+        const QString conf = Privacy::proxychainsConfig({});
+        QCOMPARE(privacy.installProxychains(conf), QString());
+        const QString path = home.path() + "/.proxychains/proxychains.conf";
+        QFile f(path);
+        QVERIFY(f.open(QIODevice::ReadOnly));
+        QCOMPARE(QString::fromUtf8(f.readAll()), conf);
+        f.close();
+        // A second install keeps the first as a backup, never deletes it.
+        QVERIFY(privacy.installProxychains(Privacy::proxychainsConfig({{"chain", "dynamic"}})).isEmpty());
+        QStringList all;
+        for (QDirIterator it(home.path(), QDir::Files | QDir::Hidden, QDirIterator::Subdirectories); it.hasNext();)
+            all << it.next().mid(home.path().size() + 1);
+        all.sort();
+        QCOMPARE(all, QStringList({".proxychains/proxychains.conf", ".proxychains/proxychains.conf.bak"}));
+        // Only text from proxychainsConfig is accepted.
+        QVERIFY(!privacy.installProxychains("socks4 6.6.6.6 1\n").isEmpty());
     }
 
     void idsReportsMissingSuricata() {

@@ -4,10 +4,10 @@ import QtQuick.Layouts
 import "."
 
 // The network side of security: traffic, open ports, scanning, the
-// firewall, rule generation, app isolation and intrusion detection.
+// firewall, rule generation, app isolation, intrusion detection and privacy.
 Item {
     id: pane
-    property string section: "traffic"   // traffic, ports, scan, firewall, rules, isolation, ids
+    property string section: "traffic"   // traffic, ports, scan, firewall, rules, isolation, ids, privacy
 
     // Live counters only tick while someone is looking.
     property bool shown: false
@@ -45,6 +45,7 @@ Item {
                         { id: "firewall", label: "Firewall", hint: network.firewall.manager || "" },
                         { id: "rules", label: "Rule builder", hint: "" },
                         { id: "isolation", label: "App isolation", hint: "" },
+                        { id: "privacy", label: "Privacy", hint: privacy.torActive ? "tor" : "" },
                         { id: "ids", label: "IDS", hint: ids.watchActive ? (ids.counts.critical + ids.counts.high > 0 ? String(ids.counts.critical + ids.counts.high) : "on") : "" }
                     ]
                     delegate: Rectangle {
@@ -75,7 +76,7 @@ Item {
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            currentIndex: ["traffic", "ports", "scan", "firewall", "rules", "isolation", "ids"].indexOf(pane.section)
+            currentIndex: ["traffic", "ports", "scan", "firewall", "rules", "isolation", "privacy", "ids"].indexOf(pane.section)
             TrafficView {}
             PortsView { onRuleRequested: spec => pane.prefillRule(spec) }
             ScanView {}
@@ -85,6 +86,7 @@ Item {
             }
             RulesView { id: rulesView }
             IsolationView {}
+            PrivacyView {}
             IdsView {}
         }
     }

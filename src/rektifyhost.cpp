@@ -14,6 +14,7 @@
 #include "rektify/rk_hub.h"
 #include "rektify/rk_ids.h"
 #include "rektify/rk_isolation.h"
+#include "rektify/rk_privacy.h"
 #include "rektify/rk_network.h"
 #include "rektify/rk_portalfilepicker.h"
 #include "rektify/rk_portscanner.h"
@@ -140,6 +141,7 @@ void RektifyHost::build() {
     m_scanner = std::make_unique<PortScanner>();
     m_isolation = std::make_unique<Isolation>();
     m_ids = std::make_unique<Ids>(m_backend.get(), dir);
+    m_privacy = std::make_unique<Privacy>(m_backend.get());
     m_hub->setNetwork(m_network.get(), m_scanner.get());
     m_report = std::make_unique<SecurityReport>(m_backend.get(), m_hub.get(), m_network.get(), m_scanner.get(), m_picker.get());
 
@@ -151,6 +153,7 @@ void RektifyHost::build() {
     m_context->setContextProperty("scanner", m_scanner.get());
     m_context->setContextProperty("isolation", m_isolation.get());
     m_context->setContextProperty("ids", m_ids.get());
+    m_context->setContextProperty("privacy", m_privacy.get());
     m_context->setContextProperty("report", m_report.get());
 
     QQmlComponent component(engine, QUrl("qrc:/rektify/RektifyView.qml"));

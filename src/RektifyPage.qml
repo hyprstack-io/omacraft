@@ -23,7 +23,7 @@ Item {
 
     // `omacraft rektify links` opens on that tab; a Network tab
     // (`omacraft rektify ids`) opens Network on it.
-    readonly property var netSections: ["traffic", "ports", "scan", "firewall", "rules", "isolation", "ids"]
+    readonly property var netSections: ["traffic", "ports", "scan", "firewall", "rules", "isolation", "privacy", "ids"]
     Connections {
         target: host
         function onViewChanged() {
