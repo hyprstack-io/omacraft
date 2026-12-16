@@ -33,7 +33,13 @@ check)
   [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "Commit first: the tag ships what's committed."; exit 1; }
   grep -q "^pkgver=$version$" "$aur/PKGBUILD" || { echo "$aur/PKGBUILD doesn't say $version."; exit 1; }
   signing_key_ok
-  bin/sync-plugins --check
+  # Every component lives in plugins/<id>, and every id is OmaCraft's.
+  for manifest in plugins/*/manifest.json; do
+    dir=$(basename "$(dirname "$manifest")")
+    id=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$manifest")
+    [ "$dir" = "$id" ] || { echo "plugins/$dir holds $id: name the folder after its id."; exit 1; }
+    case $id in omacraft.*) ;; *) echo "$id doesn't start with omacraft."; exit 1 ;; esac
+  done
   if git grep -nIE '/home/skll|~/Work/omacraft/build' -- src plugins bin/stage packaging; then
     echo "A developer's path would ship."
     exit 1

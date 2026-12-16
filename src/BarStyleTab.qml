@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "BarStyle.js" as S
 
-// Every style key omabar16 reads, in one place: the segment shape (each
+// Every style key omacraft.bar reads, in one place: the segment shape (each
 // drawn), fill, spacing, the bar itself, every colour down to the palette,
 // hover, type and readability.
 ScrollView {
@@ -159,7 +159,7 @@ ScrollView {
                 SliderRow { label: "Backdrop"; from: 0; to: 1; value: tab.num("backdrop", 0); onMoved: v => bar.setStyle("backdrop", Number(v.toFixed(2))) }
                 SwitchRow {
                     label: "Transparent"
-                    hint: "The wallpaper shows through; omabar16 fits the text to it."
+                    hint: "The wallpaper shows through; omacraft.bar fits the text to it."
                     checked: bar.transparent
                     onToggled: on => bar.setTransparent(on)
                 }
@@ -303,7 +303,7 @@ ScrollView {
                 }
                 Label {
                     Layout.fillWidth: true
-                    text: "omabar16 nudges a segment's colour until its ink reaches this contrast. 4.5 is WCAG AA; 1 turns it off."
+                    text: "omacraft.bar nudges a segment's colour until its ink reaches this contrast. 4.5 is WCAG AA; 1 turns it off."
                     color: theme.textFaint
                     font.pixelSize: 10
                     wrapMode: Text.WordWrap

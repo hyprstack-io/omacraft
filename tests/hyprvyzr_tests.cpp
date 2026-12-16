@@ -69,7 +69,7 @@ void OmacraftTests::hyprvyzrPutsItsFolderOnTheBarInPlace()
 {
     QTemporaryDir home;
     const QString shell = home.path() + "/.config/omarchy/shell.json";
-    put(shell, R"({"theme":"x","bar":{"id":"omabar16","layout":{"left":[{"id":"clock"}],"center":[],"right":[{"id":"tray"}]}},"plugins":[{"id":"a"}]})");
+    put(shell, R"({"theme":"x","bar":{"id":"omacraft.bar","layout":{"left":[{"id":"clock"}],"center":[],"right":[{"id":"tray"}]}},"plugins":[{"id":"a"}]})");
     Hyprvyzr hv({}, nullptr, home.path(), false);
     QVERIFY(!hv.onBar());
 

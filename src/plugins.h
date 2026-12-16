@@ -38,7 +38,6 @@ public:
         QString name;
         QString summary;
         QString page;          // the OmaCraft page that holds its settings
-        QString defaultSource; // where its code lives when it isn't installed
         QString glyph;         // its Nerd Font icon in OmaCraft
     };
 
@@ -62,6 +61,9 @@ public:
     QString installPath(const QString &id) const;
     QString stashPath(const QString &id) const;
     QString sourcePath(const QString &id) const;
+    // OmaCraft's own plugins/ folder when running from a checkout's build
+    // (OMACRAFT_DEV_PLUGINS_DIR overrides it), else empty.
+    static QString devPluginsDir();
     // The copies of every plugin the package installs (OMACRAFT_PLUGINS_DIR overrides it).
     static QString packagedDir();
 

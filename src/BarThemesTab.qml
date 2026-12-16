@@ -272,7 +272,7 @@ Item {
         ColumnLayout {
             anchors.fill: parent
             spacing: 8
-            Label { Layout.fillWidth: true; text: "It's kept under Yours, beside omabar16's themes."; color: theme.textMuted; wrapMode: Text.WordWrap }
+            Label { Layout.fillWidth: true; text: "It's kept under Yours, beside omacraft.bar's themes."; color: theme.textMuted; wrapMode: Text.WordWrap }
             TextField { id: nameField; Layout.fillWidth: true; placeholderText: "Name"; onAccepted: saveDialog.accept() }
         }
     }
@@ -293,7 +293,7 @@ Item {
             spacing: 8
             Label {
                 Layout.fillWidth: true
-                text: "Paste an exported theme (JSON), or the path of an export file. Only omabar16's style keys are kept."
+                text: "Paste an exported theme (JSON), or the path of an export file. Only omacraft.bar's style keys are kept."
                 color: theme.textMuted
                 wrapMode: Text.WordWrap
             }
@@ -305,7 +305,7 @@ Item {
                     font.family: "monospace"
                     font.pixelSize: 12
                     wrapMode: TextEdit.WrapAnywhere
-                    placeholderText: "~/.config/omarchy/omabar16/exports/my-bar.json"
+                    placeholderText: "~/.config/omarchy/omacraft.bar/exports/my-bar.json"
                 }
             }
         }

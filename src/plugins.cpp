@@ -1,5 +1,6 @@
 #include "plugins.h"
 
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
 #include <QFile>
@@ -73,49 +74,49 @@ QList<Plugins::Definition> Plugins::definitions() {
         {"omacraft.burn", "Burn My Windows",
          "Window open and close effects after the GNOME extension: fire, broken glass, the Doom melt, "
          "the Matrix, portals, an old TV switching off and more.",
-         "effects", "~/Work/omacraft-burn/plugin", "\u{f0238}"},
+         "effects", "\u{f0238}"},
         {"omacraft.agentdock", "Side Dock",
          "A dock on the screen edge that opens into a side panel with a tab per AI agent.",
-         "dock", "~/Work/skll-agentdock/plugin", "\u{f06a9}"},
-        {"omabar16", "omabar16",
+         "dock", "\u{f06a9}"},
+        {"omacraft.bar", "Main Bar",
          "The bar itself: segment shapes, themes and layouts, all edited on the Main Bar page.",
-         "bar", "", "\u{f0570}"},
+         "bar", "\u{f0570}"},
         {"omacraft.animations", "Window Transitions",
          "Hyprland animation presets, gradient borders and a speed control.",
-         "animations", "", "\u{f0d6d}"},
+         "animations", "\u{f0d6d}"},
         {"omacraft.omascii", "omascii",
          "FIGlet, TheDraw, system-font and image ASCII art for the Plymouth boot screen.",
-         "ascii", "~/Projects/omascii", "\u{f0b9e}"},
+         "ascii", "\u{f0b9e}"},
         {"omacraft.studio", "Studio (Launcher)",
          "The Launcher launcher: rofi-style layouts, colour schemes and transitions, and the wallpapers "
          "behind the Wallpapers page. Its own uninstall.sh puts the stock menu back best.",
-         "launcher", "~/Work/skll-studio/plugin", "\u{f003b}"},
+         "launcher", "\u{f003b}"},
         {"omacraft.folders", "Folder trays",
          "Folders on the bar that open into a row of the apps you pick, like the system tray's drawer.",
-         "bar", "~/Work/omacraft/plugins/folders", "\u{f024b}"},
+         "bar", "\u{f024b}"},
         {"omacraft.wallpicker", "Wallpaper picker",
          "Omarchy's background switcher with OmaCraft's wallpapers: theme backgrounds, Wallhaven search, the "
          "library and favourites as tabs of slanted previews, opened from a key without OmaCraft's window.",
-         "wallpaper", "~/Work/omacraft/plugins/wallpicker", "\u{f08b9}"},
+         "wallpaper", "\u{f08b9}"},
         {"omacraft.hyprvyzr", "HyprVYZR",
          "Kasm Workspaces on the desktop: your remote and local Kasm servers' workspaces and Kasm's images run "
          "natively in Docker, in a carousel like the wallpaper picker's, each in a popup that minimises to the bar.",
-         "hyprvyzr", "~/hyprstack.io/hyprvyze/plugin", "\u{f0379}"},
+         "hyprvyzr", "\u{f0379}"},
         {"omacraft.rektify", "REKTify bar icon",
          "REKTify's shield on the bar: one click opens REKTify, the security checklist, hardening fixes, Wazuh, "
          "CVEs, rootkits, the link and email scanner and the network audit, on its page in OmaCraft.",
-         "rektify-setup", "~/Work/omacraft/plugins/rektify", "\u{f0565}"},
+         "rektify-setup", "\u{f0565}"},
         {"omacraft.rofioma", "ROFIoma popups",
          "Draws ROFIoma's power menu, your menus and the keybind cheatsheet in the shell, with HyDE's wlogout "
          "hover: cards swell, round off and bounce under the pointer. Click a keybind to move it.",
-         "rofioma", "~/Work/omacraft/plugins/rofioma", "\u{f1401}"},
+         "rofioma", "\u{f1401}"},
         {kLockId, "Lock & Logon",
          "Omarchy's lock screen with its layout, colours, opacity, images and transitions set from OmaCraft. "
          "Authentication stays Omarchy's own. Switching it on swaps out the lock in use, which switching off puts back.",
-         "lock", "~/Work/omacraft/plugins/lock", "\u{f033e}"},
+         "lock", "\u{f033e}"},
         {"omacraft.hyprcraft", "Dotfile Generator",
          "Hyprland, Waybar, Rofi, SwayNC, GTK/Qt and terminal configurator. OmaCraft runs it on its own page.",
-         "hyprcraft", "~/Projects/HyprCraft/omarchy-plugin", "\u{f0b0b}"},
+         "hyprcraft", "\u{f0b0b}"},
     };
 }
 
@@ -129,25 +130,33 @@ QString Plugins::packagedDir() {
     return dir.isEmpty() ? QString("/usr/share/omacraft/plugins") : dir;
 }
 
-// Where a plugin's code lives: the folder set for it, else the project it is
-// worked on in, else the copy the package carries, so a machine without the
-// projects checked out installs every plugin straight from the package.
+// Where a plugin's code lives: the folder set for it in sources.json, else
+// OmaCraft's own plugins/<id> when running from a build tree, else the copy the
+// package carries. Every component lives inside OmaCraft.
 QString Plugins::sourcePath(const QString &id) const {
     if (m_sources.contains(id))
         return Proc::expandHome(m_sources.value(id), m_home);
     for (const auto &definition : definitions()) {
         if (definition.id != id)
             continue;
-        const QString project = definition.defaultSource.isEmpty()
-                                    ? QString() : Proc::expandHome(definition.defaultSource, m_home);
-        if (!project.isEmpty() && hasManifest(project))
-            return project;
-        const QString packaged = packagedDir() + "/" + id;
-        if (hasManifest(packaged))
-            return packaged;
-        return project;
+        const QString dev = devPluginsDir();
+        if (!dev.isEmpty() && hasManifest(dev + "/" + id))
+            return dev + "/" + id;
+        return packagedDir() + "/" + id;
     }
     return {};
+}
+
+QString Plugins::devPluginsDir() {
+    const QString env = qEnvironmentVariable("OMACRAFT_DEV_PLUGINS_DIR");
+    if (!env.isEmpty())
+        return env;
+    // build/omacraft beside plugins/ in a checkout; never the installed binary.
+    const QString app = QCoreApplication::applicationDirPath();
+    if (app.isEmpty() || app.startsWith("/usr/"))
+        return {};
+    const QString dir = QDir(app + "/../plugins").absolutePath();
+    return QFileInfo(dir).isDir() ? dir : QString();
 }
 
 QString Plugins::pluginDir(const QString &id) const {

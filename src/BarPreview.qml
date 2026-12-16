@@ -1,9 +1,9 @@
 import QtQuick
 import "BarStyle.js" as S
 
-// A faithful, scaled sketch of omabar16 for a config: the live stage at the
+// A faithful, scaled sketch of omacraft.bar for a config: the live stage at the
 // top of the Main Bar page, and every theme, look, colour and layout tile. Along
-// the left or right edge it draws the bar as a rail, as omabar16 does.
+// the left or right edge it draws the bar as a rail, as omacraft.bar does.
 Item {
     id: mb
 

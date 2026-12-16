@@ -3,7 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "BarStyle.js" as S
 
-// The picked widget: where it sits, and everything omabar16 lets one widget
+// The picked widget: where it sits, and everything omacraft.bar lets one widget
 // have of its own (icon, fonts, colours, opacity, a clock's format, a
 // spacer's width).
 ColumnLayout {

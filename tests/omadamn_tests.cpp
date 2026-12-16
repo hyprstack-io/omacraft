@@ -73,7 +73,7 @@ Snapshot sample() {
     s.machine = report.machine;
     s.verdict = report.verdict;
     s.shellRunning = true;
-    for (const QString &id : {"omabar16", "omacraft.studio", "omacraft.lock", "omacraft.burn", "omacraft.hyprvyzr"}) {
+    for (const QString &id : {"omacraft.bar", "omacraft.studio", "omacraft.lock", "omacraft.burn", "omacraft.hyprvyzr"}) {
         PluginRow row;
         row.id = id;
         row.name = id;
@@ -189,8 +189,8 @@ private slots:
         QString owner;
         Scanner::subjectOf("WARN scene: Image at qs:///home/u/.config/omarchy/plugins/omacraft.lock\" cannot load", &owner);
         QCOMPARE(owner, QString("omacraft.lock"));
-        const QString a = Scanner::subjectOf("WARN scene: qs:///p/plugins/omabar16/Bar.qml:5: Slot_QML_135(0x7f9f4abe7300) is not", &owner);
-        const QString b = Scanner::subjectOf("WARN scene: qs:///p/plugins/omabar16/Bar.qml:5: Slot_QML_135(0x7f79e52b95c0) is not", &owner);
+        const QString a = Scanner::subjectOf("WARN scene: qs:///p/plugins/omacraft.bar/Bar.qml:5: Slot_QML_135(0x7f9f4abe7300) is not", &owner);
+        const QString b = Scanner::subjectOf("WARN scene: qs:///p/plugins/omacraft.bar/Bar.qml:5: Slot_QML_135(0x7f79e52b95c0) is not", &owner);
         QCOMPARE(a, b);
         // Quickshell's scanner remarks on every plugin's folder; that's the shell's.
         Scanner::subjectOf(R"(Module path "/home/u/.config/omarchy/plugins/omacraft.studio/bar" is outside of the config folder.)", &owner);

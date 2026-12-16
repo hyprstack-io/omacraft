@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Shapes
 
-// One bar segment, drawn with the geometry omabar16's bar uses, so a preview
+// One bar segment, drawn with the geometry omacraft.bar's bar uses, so a preview
 // looks like the bar: [pad | content | pad], less the overlap that lets a
 // point sit in its neighbour's notch.
 Item {

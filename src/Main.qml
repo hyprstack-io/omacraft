@@ -25,7 +25,7 @@ ApplicationWindow {
     readonly property var pages: [
         { id: "plugins", section: "Master Toggles", name: "Plugin Suite", glyph: "\u{f0ac6}", plugin: "", file: "PluginsPage.qml" },
         { id: "wallpaper", section: "Master Toggles", name: "Wallpaper Palette", glyph: "\u{eb5c}", plugin: "omacraft.studio", file: "WallpaperPage.qml" },
-        { id: "bar", section: "Bars + Docks + Launchers", name: "Main Bar", glyph: "\u{eb6a}", plugin: "omabar16", file: "BarPage.qml" },
+        { id: "bar", section: "Bars + Docks + Launchers", name: "Main Bar", glyph: "\u{eb6a}", plugin: "omacraft.bar", file: "BarPage.qml" },
         { id: "dock", section: "Bars + Docks + Launchers", name: "Side Dock", glyph: "\u{eaed}", plugin: "omacraft.agentdock", file: "DockPage.qml" },
         { id: "launcher", section: "Bars + Docks + Launchers", name: "App Launcher", glyph: "\u{f003b}", plugin: "omacraft.studio", file: "LauncherPage.qml" },
         { id: "rofioma", section: "Windows + Workspaces", name: "ROFIoma", glyph: "\u{f1401}", plugin: "", file: "RofiomaPage.qml" },

@@ -7,7 +7,7 @@ import "BarStyle.js" as S
 // and spacing, then the three lanes, with widgets dragged between them, onto
 // the stage, in from the shelf, or out to the hidden tray (off the bar, its
 // plugin and settings kept). The picked one's settings take the side panel.
-// Presets: whole arrangements from omabar16, JaKooLit and HANCORE, each
+// Presets: whole arrangements from omacraft.bar, JaKooLit and HANCORE, each
 // drawn as the bar it makes.
 Item {
     id: tab

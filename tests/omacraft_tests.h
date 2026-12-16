@@ -22,6 +22,8 @@ private slots:
     void installsByLinkingTheSource();
     void flagsAFolderThatReusesAPluginId();
     void installsFromThePackageWithoutTheProjects();
+    void pluginsLiveInOmacraftsOwnFolders();
+    void barMigrationRewritesShellJsonOnce();
     void removingALinkKeepsTheCode();
     void removingAFolderSetsItAsideAndInstallBringsItBack();
     void installReplacesABrokenLinkButNotAFolder();

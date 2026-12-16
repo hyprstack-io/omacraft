@@ -19,7 +19,7 @@
 namespace {
 
 const QStringList kLanes{"left", "center", "right"};
-const QString kNotTheBar = "omabar16 isn't your bar right now. Use it as the bar first.";
+const QString kNotTheBar = "omacraft.bar isn't your bar right now. Use it as the bar first.";
 
 QJsonObject readJsonObject(const QString &path) {
     QFile file(path);
@@ -71,7 +71,7 @@ QJsonObject barExtras() {
 
 // The plugin's base16 themes and OmaCraft's, one of each name, A to Z.
 // Each row is [label, background, foreground, red, orange, yellow, green,
-// cyan, blue, purple], made a solid chevron theme as omabar16 makes its own.
+// cyan, blue, purple], made a solid chevron theme as omacraft.bar makes its own.
 QVariantList withMoreBase16(QVariantList themes, const QJsonArray &rows) {
     QSet<QString> have;
     for (const auto &theme : themes)
@@ -347,7 +347,7 @@ void Bar::watch() {
     if (!paths.isEmpty())
         m_watcher.removePaths(paths);
     const QString shell = shellPath();
-    for (const auto &path : {shell, QFileInfo(shell).absolutePath(), m_home + "/.config/omarchy/omabar16"})
+    for (const auto &path : {shell, QFileInfo(shell).absolutePath(), m_home + "/.config/omarchy/omacraft.bar"})
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
 }
@@ -369,14 +369,14 @@ void Bar::reload() {
             presets = path;
             break;
         }
-    // The bar can't draw any of it without omabar16.
+    // The bar can't draw any of it without omacraft.bar.
     if (dir.isEmpty())
         presets.clear();
 
     // shell.json changes on every edit; only read the presets again when
     // they, or the user's saved themes, have changed.
     const QString stamp = presets.isEmpty() ? QString()
-                        : stampOf(presets) + "|" + stampOf(m_home + "/.config/omarchy/omabar16/themes.json");
+                        : stampOf(presets) + "|" + stampOf(m_home + "/.config/omarchy/omacraft.bar/themes.json");
     if (presets.isEmpty()) {
         m_presetsStamp.clear();
         if (!m_themes.isEmpty()) {
@@ -562,10 +562,10 @@ void Bar::write() {
     QJsonObject bar = shell.value("bar").toObject();
     for (auto it = m_cfg.begin(); it != m_cfg.end(); ++it)
         bar.insert(it.key(), it.value());
-    // omabar16 never reads "hidden"; it's only there while something is.
+    // omacraft.bar never reads "hidden"; it's only there while something is.
     if (m_cfg.value("hidden").toArray().isEmpty())
         bar.remove("hidden");
-    bar.insert("id", "omabar16");
+    bar.insert("id", "omacraft.bar");
     shell.insert("bar", bar);
     // In place, not through a rename: the shell's file watcher stays on it.
     const QByteArray bytes = QJsonDocument(shell).toJson(QJsonDocument::Indented);
@@ -633,7 +633,7 @@ void Bar::setStyle(const QString &key, const QVariant &value) {
         style.remove(key);
     else
         style.insert(key, json);
-    // Segments with no fill setting are solid, as in omabar16.
+    // Segments with no fill setting are solid, as in omacraft.bar.
     if (key == "shape" && json.toString() != "none" && !style.contains("solid"))
         style.insert("solid", true);
     next.insert("style", style);
@@ -696,7 +696,7 @@ void Bar::clearColor(const QString &part) {
 }
 
 QJsonArray Bar::userThemes() const {
-    QFile file(m_home + "/.config/omarchy/omabar16/themes.json");
+    QFile file(m_home + "/.config/omarchy/omacraft.bar/themes.json");
     if (!file.open(QIODevice::ReadOnly))
         return {};
     return QJsonDocument::fromJson(file.readAll()).array();
@@ -704,7 +704,7 @@ QJsonArray Bar::userThemes() const {
 
 void Bar::saveUserThemes(const QJsonArray &themes) {
     QString problem;
-    if (!Proc::writeAtomically(m_home + "/.config/omarchy/omabar16/themes.json",
+    if (!Proc::writeAtomically(m_home + "/.config/omarchy/omacraft.bar/themes.json",
                                QJsonDocument(themes).toJson(QJsonDocument::Indented), &problem)) {
         setError("Couldn't save your bar themes: " + problem);
         return;
@@ -749,7 +749,7 @@ void Bar::exportTheme(const QString &id) {
                  {"style", sanitizeStyle(QJsonObject::fromVariantMap(map.value("style").toMap()))}};
     }
     const QByteArray json = QJsonDocument(QJsonObject{{"omabar16", 1}, {"themes", QJsonArray{theme}}}).toJson(QJsonDocument::Indented);
-    const QString path = m_home + "/.config/omarchy/omabar16/exports/" + (slug(theme.value("label").toString()).isEmpty() ? "theme" : slug(theme.value("label").toString())) + ".json";
+    const QString path = m_home + "/.config/omarchy/omacraft.bar/exports/" + (slug(theme.value("label").toString()).isEmpty() ? "theme" : slug(theme.value("label").toString())) + ".json";
     QString problem;
     if (!Proc::writeAtomically(path, json, &problem)) {
         setError("Couldn't export: " + problem);
@@ -856,7 +856,7 @@ QJsonArray Bar::parseThemes(const QByteArray &json) {
 
 QString Bar::underlineInk(const QJsonObject &bar, const QHash<QString, QString> &themeColors) {
     const QJsonObject style = bar.value("style").toObject();
-    // A transparent bar's text is omabar16's to fit to the wallpaper.
+    // A transparent bar's text is omacraft.bar's to fit to the wallpaper.
     if (style.value("shape").toString() != "underline" || bar.value("transparent").toBool())
         return {};
     static const QRegularExpression hex("^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$");
@@ -1108,7 +1108,7 @@ void Bar::revert() {
 void Bar::useAsBar() {
     if (!m_runCommands)
         return;
-    Proc::run(this, "omarchy-bar", {"use", "omabar16"}, [this](const Proc::Result &result) {
+    Proc::run(this, "omarchy-bar", {"use", "omacraft.bar"}, [this](const Proc::Result &result) {
         if (!result.ok())
             setError(result.message());
         m_debounce.start();

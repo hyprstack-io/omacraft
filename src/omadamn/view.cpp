@@ -40,7 +40,7 @@ struct Group {
     QStringList ids;
 };
 const QList<Group> kLeftGroups{
-    {"bar", {"omabar16", "skll.bar"}},
+    {"bar", {"omacraft.bar", "skll.bar"}},
     {"launcher", {"omacraft.studio", "omacraft.rofioma", "omacraft.hyprcraft"}},
     {"windows", {"omacraft.burn", "omacraft.animations"}},
 };

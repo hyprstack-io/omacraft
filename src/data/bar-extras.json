@@ -1,5 +1,5 @@
 {
-  "comment": "Bar themes OmaCraft adds to the plugin's own. base16: [label, background, foreground, red, orange, yellow, green, cyan, blue, purple], each a solid chevron theme like omabar16's. omarchy: a look for each of Omarchy's own themes; palette names are filled in from that theme's colors.toml.",
+  "comment": "Bar themes OmaCraft adds to the plugin's own. base16: [label, background, foreground, red, orange, yellow, green, cyan, blue, purple], each a solid chevron theme like omacraft.bar's. omarchy: a look for each of Omarchy's own themes; palette names are filled in from that theme's colors.toml.",
   "base16": [
     ["Andromeda", "#23262e", "#d5ced9", "#ee5d43", "#f39c12", "#ffe66d", "#96e072", "#00e8c6", "#7cb7ff", "#c74ded"],
     ["Ayu Light", "#fafafa", "#575f66", "#f07171", "#fa8d3e", "#f2ae49", "#86b300", "#4cbf99", "#399ee6", "#a37acc"],

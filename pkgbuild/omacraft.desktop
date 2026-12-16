@@ -6,5 +6,5 @@ Exec=omacraft %U
 Icon=omacraft
 Terminal=false
 Categories=Settings;DesktopSettings;Utility;
-Keywords=omarchy;plugins;bar;omabar16;dock;animations;ascii;plymouth;screensaver;omasavr;hyprcraft;iso;archiso;
+Keywords=omarchy;plugins;bar;omacraft.bar;dock;animations;ascii;plymouth;screensaver;omasavr;hyprcraft;iso;archiso;
 StartupWMClass=omacraft

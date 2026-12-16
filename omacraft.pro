@@ -43,6 +43,7 @@ HEADERS += \
     src/burn.h \
     src/omascii.h \
     src/plugins.h \
+    src/barmigration.h \
     src/portalfilepicker.h \
     src/proc.h \
     src/replica.h \
@@ -86,6 +87,7 @@ SOURCES += \
     src/burn.cpp \
     src/omascii.cpp \
     src/plugins.cpp \
+    src/barmigration.cpp \
     src/portalfilepicker.cpp \
     src/proc.cpp \
     src/replica.cpp \

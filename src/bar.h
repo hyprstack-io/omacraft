@@ -9,14 +9,14 @@
 #include <QVariantList>
 #include <functional>
 
-// omabar16, the bar, edited entirely from OmaCraft. The bar draws whatever
+// omacraft.bar, the bar, edited entirely from OmaCraft. The bar draws whatever
 // shell.json's "bar" section says and follows that file live, so OmaCraft
 // keeps its own copy of the section, changes it, and writes it back in place
 // (as the folder trays do), with an undo history of its own. Nothing goes
 // through a customizer overlay.
 //
 // The preset themes and layouts are read from Studio's bar data when it is
-// there (it adds the HANCORE set), otherwise from omabar16's own
+// there (it adds the HANCORE set), otherwise from omacraft.bar's own
 // data/Presets.js, so OmaCraft lists exactly what the plugins ship.
 class Bar : public QObject {
     Q_OBJECT
@@ -29,7 +29,7 @@ class Bar : public QObject {
     Q_PROPERTY(QVariantMap style READ style NOTIFY changed)
     Q_PROPERTY(QVariantMap layout READ layout NOTIFY changed)
     // Widgets taken off the bar but kept, plugin and settings and all:
-    // [{lane, index, entry, anchor}]. omabar16 doesn't read it.
+    // [{lane, index, entry, anchor}]. omacraft.bar doesn't read it.
     Q_PROPERTY(QVariantList hidden READ hidden NOTIFY changed)
     // position, transparent, centerAnchor, layout and style together, for previews.
     Q_PROPERTY(QVariantMap config READ config NOTIFY changed)
@@ -48,13 +48,13 @@ class Bar : public QObject {
     Q_PROPERTY(QString notice READ notice NOTIFY messageChanged)
 
 public:
-    // pluginDir: omabar16's folder (empty when it isn't installed).
+    // pluginDir: omacraft.bar's folder (empty when it isn't installed).
     // studioDir: omacraft.studio's folder, whose bar/data has more presets.
     explicit Bar(std::function<QString()> pluginDir, std::function<QString()> studioDir = {},
                  const QString &home = {}, bool runCommands = true, QObject *parent = nullptr);
 
     bool available() const { return !m_themes.isEmpty(); }
-    bool inUse() const { return barId() == "omabar16"; }
+    bool inUse() const { return barId() == "omacraft.bar"; }
     QString barId() const;
     QString position() const;
     bool transparent() const { return m_cfg.value("transparent").toBool(); }
@@ -78,11 +78,11 @@ public:
     QString notice() const { return m_notice; }
     QString shellPath() const { return m_home + "/.config/omarchy/shell.json"; }
 
-    // An underlined bar leaves its text on the bar itself, but omabar16 draws
+    // An underlined bar leaves its text on the bar itself, but omacraft.bar draws
     // it in "fg", which most themes set to the dark ink of filled segments. The
     // colour that reads on the bar instead, or "" when the text already reads.
     static QString underlineInk(const QJsonObject &bar, const QHash<QString, QString> &themeColors);
-    // Only the style keys omabar16 knows, each of the right kind, so an
+    // Only the style keys omacraft.bar knows, each of the right kind, so an
     // imported file can't carry anything else into shell.json.
     static QJsonObject sanitizeStyle(const QJsonObject &style);
     // Themes in an export file, a bare theme or a list of them: [{label, style}].

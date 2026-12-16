@@ -17,7 +17,7 @@ class Lights;
 // The wallpaper's colours reaching every part OmaCraft sets. hyprskin builds
 // the Omarchy theme from the wallpaper, which recolours whatever reads the
 // theme; the parts below keep colours of their own unless told to follow it:
-// omabar16's style (hyprskin's colorizeBar), the window border (a gradient
+// omacraft.bar's style (hyprskin's colorizeBar), the window border (a gradient
 // OmaCraft builds from the theme), Side Dock and Burn My Windows ("theme"),
 // Launcher (its "omarchy" scheme) and omascii (the theme's colour names).
 // Turning a part on keeps what it had in ~/.config/omacraft/theme-sync.json,

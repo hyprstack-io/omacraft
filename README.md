@@ -18,7 +18,7 @@ hyprbuildz ISO builder.
 | Window Transitions | A live stage that plays the preset in use (or the one under the pointer) the way Hyprland would: a window opening, a workspace switch, the window closing, in its border, with the preset's own durations, curves and styles at your speed. **Presets** (each tile draws its curve and plays on hover), **Motion** (window and workspace shapes, each playing, and the speed), **Borders** (gradient borders, spinning or not) and **Lua** (what each preset writes); your own presets | `omacraft.animations` (its `omarchy-animations` script) |
 | Burn My Windows | Window open and close effects after the GNOME extension of the same name: 27 of its effects plus two of our own, each tile playing the real shader; closing and opening lists picked at random, speed, intensity, colour, windows to leave alone, and the SUPER+W / SUPER+Q keys | `omacraft.burn` (its `effects.json` and shaders) |
 | Side Dock | A live stage with the dock drawn on its edge, magnifying under the pointer, and a peek at the agents panel. **Looks**: whole looks to hover and apply, every shape choice drawn, colours as swatches, magnify; **Items**: apps, commands, spacers and dividers, dragged into order, with the picked one's details; **Agents**: a card per agent with its tab switch, edited beside them; **Placement**: edge, monitor, gap, icon size, opacity, panel width, reserved space, start folder | `omacraft.agentdock` |
-| Main Bar | All of omabar16, edited in the app, with no customizer overlay. A live stage shows the bar on its screen edge; hovering any tile previews it there, and its widgets can be dragged along it. **Themes**: complete themes (originals, JaKooLit, HANCORE, base16, yours) in their own colours or in the active Omarchy theme's (following every theme change), or a *look* (shape, fill, spacing) and a *colour scheme* picked separately and mixed, or shuffled; save, import, export. **Widgets**: the edge, transparency, float and padding in one strip, the three lanes with widgets dragged between them, onto the stage or in from the shelf, widgets hidden from the bar without touching their plugins (and shown again where they were, or dragged back), each widget's own icon, colours, fonts, opacity, clock format or spacer width, and preset layouts drawn as the bar they make. **Style**: every style key, shapes drawn, the palette colour by colour. **Folders**: folder trays on any bar, each opening into a row of the apps (or commands) you pick, on click or hover | `omabar16`, `omacraft.folders` |
+| Main Bar | All of omacraft.bar, edited in the app, with no customizer overlay. A live stage shows the bar on its screen edge; hovering any tile previews it there, and its widgets can be dragged along it. **Themes**: complete themes (originals, JaKooLit, HANCORE, base16, yours) in their own colours or in the active Omarchy theme's (following every theme change), or a *look* (shape, fill, spacing) and a *colour scheme* picked separately and mixed, or shuffled; save, import, export. **Widgets**: the edge, transparency, float and padding in one strip, the three lanes with widgets dragged between them, onto the stage or in from the shelf, widgets hidden from the bar without touching their plugins (and shown again where they were, or dragged back), each widget's own icon, colours, fonts, opacity, clock format or spacer width, and preset layouts drawn as the bar they make. **Style**: every style key, shapes drawn, the palette colour by colour. **Folders**: folder trays on any bar, each opening into a row of the apps (or commands) you pick, on click or hover | `omacraft.bar`, `omacraft.folders` |
 | Launcher | The launcher's layouts (live sketches in the current colours), colour schemes, how it opens (14 transitions, each with a playing demo), its speed, and gliding between layouts and colours | `omacraft.studio` (its `LauncherStyles.js`) |
 | Plugin Marketplace | Browses every community plugin on plugins.omarchy.org by search, category, verification and stars, and installs, enables, updates and removes them with `omarchy plugin` | `~/.cache/omacraft/market/`; needs `omarchy` |
 | Theme Marketplace | Browses the community themes on omarchy.org/themes, and installs, applies, updates and removes them with Omarchy's theme tools. Installing applies the theme, and a folder that belongs to another theme is never replaced | `~/.cache/omacraft/market/`, `~/.config/omarchy/themes/`; needs `omarchy`, `git` |
@@ -103,7 +103,7 @@ stops loading them, then `sudo pacman -R omacraft`. pacman prints what's left
 behind and how to clear it.
 
 The package carries every plugin OmaCraft manages, in
-`/usr/share/omacraft/plugins`: omabar16, Studio (the Launcher and hyprskin,
+`/usr/share/omacraft/plugins`: omacraft.bar, Studio (the Launcher and hyprskin,
 behind the Wallpapers page), Side Dock, Burn My Windows, Window Transitions,
 omascii, Folder trays, the Wallpaper picker and Dotfile Generator. Nothing
 else has to be cloned: *Install* on a plugin's card links it into the shell
@@ -149,16 +149,16 @@ routes the plugins and Omarchy already offer:
   OmaCraft writes its `state.json` itself. Launcher's style goes to
   `launcher-style.json`, rewritten in place so the launcher's file watcher
   stays on it.
-- **The bar** is edited by OmaCraft itself. omabar16 draws whatever
+- **The bar** is edited by OmaCraft itself. omacraft.bar draws whatever
   `shell.json`'s `bar` section says and follows that file, so OmaCraft keeps
   its own copy of the section (position, transparency, centre anchor, layout,
   style), changes it, and writes it back in place a moment after each edit,
   touching nothing else in the file. Undo, redo and Revert (to the bar as it
   was when OmaCraft opened) are OmaCraft's. Imported themes keep only
-  omabar16's style keys. The themes and layouts are read from Studio's
+  omacraft.bar's style keys. The themes and layouts are read from Studio's
   `bar/data/Presets.js` when it's there (it adds HANCORE), otherwise from
-  omabar16's `data/Presets.js`; your themes stay in
-  `~/.config/omarchy/omabar16/themes.json` and exports go to its `exports/`.
+  omacraft.bar's `data/Presets.js`; your themes stay in
+  `~/.config/omarchy/omacraft.bar/themes.json` and exports go to its `exports/`.
 - **Burn My Windows** writes `~/.config/omarchy/burn-my-windows.json` in place, which
   the shell plugin follows live, and draws its previews with the plugin's own
   compiled shaders. "Play on this window" asks the shell (`omarchy-shell burn
@@ -182,7 +182,7 @@ routes the plugins and Omarchy already offer:
 - **Wallpaper colours reach OmaCraft's parts.** hyprskin's theme recolours
   whatever reads the Omarchy theme. The parts that keep colours of their own
   follow it once switched to their theme mode, under *OmaCraft's parts that
-  follow too* on the Wallpapers page's colours tab: omabar16's style
+  follow too* on the Wallpapers page's colours tab: omacraft.bar's style
   (hyprskin's `colorizeBar`), the window border (a `wallpaper` gradient
   OmaCraft writes to `animation-presets.json` from the theme's accent and
   hues), Side Dock and Burn My Windows (`theme`), Launcher (the `omarchy`
@@ -192,7 +192,7 @@ routes the plugins and Omarchy already offer:
   OmaCraft installs a `theme-set` hook (`70-omacraft-colors`) that runs
   `omacraft --sync-colors` after every theme switch, so the border gradient
   follows each new wallpaper while OmaCraft is closed.
-- **An underlined bar** leaves its text on the bar, but omabar16 draws it in
+- **An underlined bar** leaves its text on the bar, but omacraft.bar draws it in
   `fg`, the dark segment ink in most of its themes. After a theme, shape or
   background change (and after every theme switch, through the hook) OmaCraft
   sets `fg` to a colour that reads on the bar when the old one doesn't. A text
@@ -201,7 +201,7 @@ routes the plugins and Omarchy already offer:
   `shell.json`, one per folder, with its apps inline. `omarchy bar put` keeps a
   single copy of a widget, so OmaCraft adds, edits and removes folder entries
   in `shell.json` itself, rewritten in place so the shell reloads the bar. It
-  touches nothing else there. The plugin's code is in `plugins/folders/`.
+  touches nothing else there. The plugin's code is in `plugins/omacraft.folders/`.
 - **Dotfile Generator** (HyprCraft) runs in a web view, served from its build through a private
   `hyprcraft://` scheme. OmaCraft uses the installed plugin's `app/` folder,
   then `~/Projects/HyprCraft/omarchy-plugin/app`, then the copy the package
@@ -404,8 +404,6 @@ that page in the one already running.
 bin/build     # build/omacraft
 bin/test      # Qt Test, offscreen
 bin/install   # makepkg -fsi, so it shows up in the launcher
-bin/sync-plugins          # copy each plugin's project into plugins/ for the package
-bin/sync-plugins --check  # say which copies are behind their projects
 bin/release check         # everything that must hold before tagging
 bin/release aur           # pin the tagged tarball's checksum for the AUR
 ```
@@ -415,10 +413,14 @@ run `bin/release check`, then tag and push. CI builds and installs the package
 on a clean Arch container, and on a tag drafts a GitHub release with it.
 `bin/release aur` then prepares `packaging/aur` for pushing to the AUR repo.
 
-Each plugin is worked on in its own project (Burn in `~/Work/omacraft-burn`,
-Studio in `~/Work/skll-studio`, omascii in `~/Projects/omascii`, and so on;
-the list is in `bin/sync-plugins`). Run `bin/sync-plugins` before committing
-or packaging, so `plugins/` holds what the package ships.
+Every component lives here, in its own folder named after its plugin id:
+`plugins/omacraft.bar/`, `plugins/omacraft.burn/`, `plugins/omacraft.studio/`
+and so on. That folder is the only copy of its code: edit it there. The
+package installs each to `/usr/share/omacraft/plugins/<id>/`, and switching
+one on in OmaCraft links `~/.config/omarchy/plugins/<id>` to it. Running
+`build/omacraft` from a checkout links the checkout's `plugins/<id>` instead,
+so edits show up after `omarchy restart shell`. `bin/release check` refuses a
+folder that isn't named after its id, or an id that doesn't start `omacraft.`.
 
 `OMACRAFT_SCREENSHOT=out.png build/omacraft bar` saves the window after it
 settles (or after `OMACRAFT_SCREENSHOT_DELAY` ms) and quits. With

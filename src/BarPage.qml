@@ -4,7 +4,7 @@ import QtQuick.Controls.Material
 import QtQuick.Layouts
 import "BarStyle.js" as S
 
-// omabar16, edited right here: themes, looks and colours to mix, the
+// omacraft.bar, edited right here: themes, looks and colours to mix, the
 // widgets and where they sit (or hidden, kept for later), every style key,
 // and the folder trays. Each change goes to the live bar at once
 // (shell.json, which the bar follows), with OmaCraft's own undo. The stage
@@ -191,7 +191,7 @@ Item {
 
         PageHeader {
             title: "Main Bar"
-            subtitle: "omabar16, edited here and applied to the live bar as you go"
+            subtitle: "omacraft.bar, edited here and applied to the live bar as you go"
             glyph: "\u{f0570}"
             IconButton { text: "\u{f054c}"; tip: "Undo (Ctrl Z)"; enabled: page.ready && bar.canUndo; onClicked: bar.undo() }
             IconButton { text: "\u{f044e}"; tip: "Redo (Ctrl Shift Z)"; enabled: page.ready && bar.canRedo; onClicked: bar.redo() }
@@ -209,8 +209,8 @@ Item {
 
         NotInstalled {
             visible: !bar.available
-            pluginId: "omabar16"
-            what: "The bar is the omabar16 plugin; OmaCraft edits it."
+            pluginId: "omacraft.bar"
+            what: "The bar is the omacraft.bar plugin; OmaCraft edits it."
         }
 
         MessageBar {
@@ -234,13 +234,13 @@ Item {
                 anchors.leftMargin: 14
                 Label {
                     Layout.fillWidth: true
-                    text: "Your bar is " + bar.barId + ", not omabar16, so changes here wouldn't show. Use omabar16 to edit it."
+                    text: "Your bar is " + bar.barId + ", not omacraft.bar, so changes here wouldn't show. Use omacraft.bar to edit it."
                     color: theme.warningText
                     wrapMode: Text.WordWrap
                 }
                 AccentButton {
-                    text: "Use omabar16"
-                    onClicked: { activity.working("Switching to omabar16"); bar.useAsBar() }
+                    text: "Use omacraft.bar"
+                    onClicked: { activity.working("Switching to omacraft.bar"); bar.useAsBar() }
                 }
             }
         }
@@ -365,7 +365,7 @@ Item {
         }
 
         StackLayout {
-            // Folders work on any bar; the other tabs need omabar16.
+            // Folders work on any bar; the other tabs need omacraft.bar.
             visible: bar.available || page.tab === 3
             enabled: page.ready || page.tab === 3
             Layout.fillWidth: true

@@ -164,12 +164,12 @@ int ThemeSync::syncNow(const QString &homeIn) {
             runNow("python3", {script, "border", borderRun});
     }
 
-    // An underlined omabar16's text, after hyprskin has recoloured the bar.
+    // An underlined omacraft.bar's text, after hyprskin has recoloured the bar.
     const QJsonObject bar = readJsonObject(home + "/.config/omarchy/shell.json").value("bar").toObject();
-    if (bar.value("id").toString() == "omabar16") {
+    if (bar.value("id").toString() == "omacraft.bar") {
         const QString ink = Bar::underlineInk(bar, colors);
         const QString before = bar.value("style").toObject().value("fg").toString();
-        if (!ink.isEmpty() && runNow("omarchy-shell", {"omabar16", "color", "fg", ink}, 15000)) {
+        if (!ink.isEmpty() && runNow("omarchy-shell", {"omacraft.bar", "color", "fg", ink}, 15000)) {
             // hyprskin takes a bar unlike the one it last wrote for a change of
             // yours, and stops putting your own colours back. This is still
             // its bar, so it learns the new text colour.
@@ -191,7 +191,7 @@ QString ThemeSync::hookScript(const QString &program) {
     return QString(R"sh(#!/bin/bash
 # Installed by OmaCraft. After every theme switch, the wallpaper's colours
 # included, it rebuilds the window-border gradient OmaCraft makes from the
-# theme and keeps an underlined omabar16's text readable on the bar.
+# theme and keeps an underlined omacraft.bar's text readable on the bar.
 omacraft="$(command -v omacraft 2>/dev/null)"
 [[ -n $omacraft ]] || omacraft=%1
 [[ -x $omacraft ]] || exit 0
@@ -267,7 +267,7 @@ bool ThemeSync::follows(const QString &id) const {
 
 QVariantList ThemeSync::parts() const {
     static const QHash<QString, QPair<QString, QString>> text{
-        {"bar", {"Bar colours", "omabar16's segment, text and background colours, mapped onto the wallpaper's palette. "
+        {"bar", {"Bar colours", "omacraft.bar's segment, text and background colours, mapped onto the wallpaper's palette. "
                                 "An underlined bar's text is kept readable on the bar."}},
         {"borders", {"Window borders", "A gradient of the wallpaper's accent and hues, rebuilt with every wallpaper "
                                        "(it spins if the Window Transitions page says so). The theme's own border follows too."}},

@@ -30,6 +30,7 @@
 #include "locklogon.h"
 #include "omascii.h"
 #include "plugins.h"
+#include "barmigration.h"
 #include "proc.h"
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -177,11 +178,11 @@ void OmacraftTests::expandsHomeAndQuotes()
 
 void OmacraftTests::readsBarSections()
 {
-    const auto shell = QJsonDocument::fromJson(R"({"bar":{"id":"omabar16","layout":{
+    const auto shell = QJsonDocument::fromJson(R"({"bar":{"id":"omacraft.bar","layout":{
         "left":[{"id":"omacraft.studio","role":"launcher"},{"id":"omacraft.folders","name":"Apps"}],
         "right":[{"id":"omacraft.agentdock"},{"id":"omacraft.studio","role":"studio"}]}},
         "plugins":[{"id":"omacraft.burn"},{"id":"omacraft.omascii"}],"disabledPlugins":["omacraft.omascii"]})").object();
-    QCOMPARE(Plugins::barIn(shell), QString("omabar16"));
+    QCOMPARE(Plugins::barIn(shell), QString("omacraft.bar"));
     QCOMPARE(Plugins::barIn(QJsonObject()), QString("omarchy.bar"));
     QVERIFY(Plugins::isOnIn(shell, "omacraft.burn"));
     QVERIFY(Plugins::isOnIn(shell, "omacraft.agentdock"));
@@ -196,7 +197,7 @@ void OmacraftTests::readsBarSections()
 
 void OmacraftTests::switchesPluginsWithoutBarIcons()
 {
-    auto shell = QJsonDocument::fromJson(R"({"bar":{"id":"omabar16","layout":{
+    auto shell = QJsonDocument::fromJson(R"({"bar":{"id":"omacraft.bar","layout":{
         "left":[{"id":"omacraft.studio","role":"launcher"},{"id":"omacraft.folders","name":"Apps"}],
         "right":[{"id":"omarchy.clock"},{"id":"omacraft.agentdock"},{"id":"omacraft.studio","role":"studio"}]}},
         "plugins":[{"id":"other.thing"}],"theme":"kept"})").object();
@@ -260,7 +261,8 @@ void OmacraftTests::switchingAPluginEditsShellJsonInPlace()
 void OmacraftTests::installsByLinkingTheSource()
 {
     QTemporaryDir home;
-    const QString source = home.path() + "/Work/skll-agentdock/plugin";
+    const QString source = home.path() + "/omacraft/plugins/omacraft.agentdock";
+    qputenv("OMACRAFT_DEV_PLUGINS_DIR", (home.path() + "/omacraft/plugins").toUtf8());
     writeManifest(source, "omacraft.agentdock");
 
     Plugins plugins(home.path(), false);
@@ -274,6 +276,7 @@ void OmacraftTests::installsByLinkingTheSource()
     QVERIFY(plugins.isInstalled("omacraft.agentdock"));
     QCOMPARE(plugins.plugin("omacraft.agentdock").value("version").toString(), QString("1.2.3"));
     QCOMPARE(plugins.error(), QString());
+    qunsetenv("OMACRAFT_DEV_PLUGINS_DIR");
 }
 
 void OmacraftTests::flagsAFolderThatReusesAPluginId()
@@ -299,17 +302,31 @@ void OmacraftTests::installsFromThePackageWithoutTheProjects()
 {
     QTemporaryDir home, packaged;
     writeManifest(packaged.path() + "/omacraft.burn", "omacraft.burn");
-    writeManifest(packaged.path() + "/omacraft.omascii", "omacraft.omascii");
-    // omascii's project is checked out here; Burn's isn't.
-    writeManifest(home.path() + "/Projects/omascii", "omacraft.omascii");
     qputenv("OMACRAFT_PLUGINS_DIR", packaged.path().toUtf8());
+    qputenv("OMACRAFT_DEV_PLUGINS_DIR", "/nonexistent");
     Plugins plugins(home.path(), false);
     QCOMPARE(plugins.sourcePath("omacraft.burn"), packaged.path() + "/omacraft.burn");
-    QCOMPARE(plugins.sourcePath("omacraft.omascii"), home.path() + "/Projects/omascii");
     QVERIFY(plugins.plugin("omacraft.burn").value("canInstall").toBool());
-    // A plugin the package doesn't carry still points at its project.
-    QCOMPARE(plugins.sourcePath("omacraft.studio"), home.path() + "/Work/skll-studio/plugin");
     qputenv("OMACRAFT_PLUGINS_DIR", "/nonexistent");
+    qunsetenv("OMACRAFT_DEV_PLUGINS_DIR");
+}
+
+void OmacraftTests::pluginsLiveInOmacraftsOwnFolders()
+{
+    // Every component's code is in OmaCraft's plugins/<id>: a build tree's
+    // copy wins over the package's, and nothing points outside OmaCraft.
+    QTemporaryDir home, packaged, repo;
+    writeManifest(packaged.path() + "/omacraft.omascii", "omacraft.omascii");
+    writeManifest(repo.path() + "/omacraft.omascii", "omacraft.omascii");
+    qputenv("OMACRAFT_PLUGINS_DIR", packaged.path().toUtf8());
+    qputenv("OMACRAFT_DEV_PLUGINS_DIR", repo.path().toUtf8());
+    Plugins plugins(home.path(), false);
+    QCOMPARE(plugins.sourcePath("omacraft.omascii"), repo.path() + "/omacraft.omascii");
+    for (const auto &d : Plugins::definitions())
+        QVERIFY2(d.id.startsWith("omacraft."), qPrintable(d.id));
+    QCOMPARE(plugins.sourcePath("omacraft.bar"), packaged.path() + "/omacraft.bar");
+    qputenv("OMACRAFT_PLUGINS_DIR", "/nonexistent");
+    qunsetenv("OMACRAFT_DEV_PLUGINS_DIR");
 }
 
 void OmacraftTests::removingALinkKeepsTheCode()
@@ -352,7 +369,8 @@ void OmacraftTests::removingAFolderSetsItAsideAndInstallBringsItBack()
 void OmacraftTests::installReplacesABrokenLinkButNotAFolder()
 {
     QTemporaryDir home;
-    const QString source = home.path() + "/Work/skll-agentdock/plugin";
+    const QString source = home.path() + "/omacraft/plugins/omacraft.agentdock";
+    qputenv("OMACRAFT_DEV_PLUGINS_DIR", (home.path() + "/omacraft/plugins").toUtf8());
     writeManifest(source, "omacraft.agentdock");
     const QString target = home.path() + "/.config/omarchy/plugins/omacraft.agentdock";
     QDir().mkpath(QFileInfo(target).absolutePath());
@@ -365,13 +383,15 @@ void OmacraftTests::installReplacesABrokenLinkButNotAFolder()
 
     // Something of the user's that isn't a plugin stays put.
     QTemporaryDir home2;
-    writeManifest(home2.path() + "/Work/skll-agentdock/plugin", "omacraft.agentdock");
+    qputenv("OMACRAFT_DEV_PLUGINS_DIR", (home2.path() + "/omacraft/plugins").toUtf8());
+    writeManifest(home2.path() + "/omacraft/plugins/omacraft.agentdock", "omacraft.agentdock");
     QDir().mkpath(home2.path() + "/.config/omarchy/plugins/omacraft.agentdock");
     writeFile(home2.path() + "/.config/omarchy/plugins/omacraft.agentdock/notes.txt", "mine");
     Plugins other(home2.path(), false);
     other.install("omacraft.agentdock");
     QVERIFY(other.error().contains("in the way"));
     QVERIFY(QFileInfo::exists(home2.path() + "/.config/omarchy/plugins/omacraft.agentdock/notes.txt"));
+    qunsetenv("OMACRAFT_DEV_PLUGINS_DIR");
 }
 
 void OmacraftTests::sourcesCanBeMoved()
@@ -572,9 +592,9 @@ var LAYOUTS = [{ id: "min", label: "Minimal", layout: { left: [{ id: "a" }], cen
                { id: "rail", label: "Rail", position: "left", layout: { left: [], center: [], right: [] } }]
 var GLYPHS = { "omarchy.clock": "\u{F0954}" }
 )");
-    writeFile(home.path() + "/.config/omarchy/omabar16/themes.json", R"([{"id":"user-x","label":"Mine","style":{"shape":"arrow"}}])");
+    writeFile(home.path() + "/.config/omarchy/omacraft.bar/themes.json", R"([{"id":"user-x","label":"Mine","style":{"shape":"arrow"}}])");
     writeFile(home.path() + "/.local/state/omarchy/current/theme/colors.toml", "accent = \"#abcdef\"\nblue = \"#0000ff\"\n");
-    writeFile(home.path() + "/.config/omarchy/shell.json", R"({"bar":{"id":"omabar16","style":{"shape":"round","gap":6}}})");
+    writeFile(home.path() + "/.config/omarchy/shell.json", R"({"bar":{"id":"omacraft.bar","style":{"shape":"round","gap":6}}})");
 
     Bar bar([plugin] { return plugin; }, {}, home.path(), false);
     QVERIFY2(bar.available(), qPrintable(bar.error()));
@@ -607,7 +627,7 @@ void OmacraftTests::barSaysWhenItIsNotTheBar()
 void OmacraftTests::barReadsStudioPresetsWithImports()
 {
     QTemporaryDir home;
-    const QString plugin = home.path() + "/omabar16", studio = home.path() + "/studio";
+    const QString plugin = home.path() + "/omacraft.bar", studio = home.path() + "/studio";
     writeFile(plugin + "/data/Presets.js", "var THEMES = [{ id: \"own\", label: \"Own\", style: {} }]\nvar LAYOUTS = []\n");
     // Studio's copy pulls the HANCORE set in with a QML import.
     writeFile(studio + "/bar/data/Hancore.js", R"(.pragma library
@@ -643,7 +663,7 @@ void OmacraftTests::barEditsShellJsonInPlaceWithUndo()
     const QString plugin = home.path() + "/plugin";
     writeFile(plugin + "/data/Presets.js", "var THEMES = [{ id: \"pills\", label: \"Pills\", style: { shape: \"round\", gap: 6 } }]\nvar LAYOUTS = []\n");
     const QString shell = home.path() + "/.config/omarchy/shell.json";
-    writeFile(shell, R"({"version":1,"other":{"keep":true},"bar":{"id":"omabar16","position":"top",
+    writeFile(shell, R"({"version":1,"other":{"keep":true},"bar":{"id":"omacraft.bar","position":"top",
         "layout":{"left":[{"id":"omarchy.menu"}],"center":[{"id":"omarchy.clock"}],"right":[]},"style":{"shape":"arrow"}}})");
     Bar bar([plugin] { return plugin; }, {}, home.path(), false);
 
@@ -652,7 +672,7 @@ void OmacraftTests::barEditsShellJsonInPlaceWithUndo()
     QJsonObject saved = readJson(shell);
     QVERIFY(saved.value("other").toObject().value("keep").toBool());
     QCOMPARE(saved.value("bar").toObject().value("style").toObject().value("gap").toInt(), 6);
-    QCOMPARE(saved.value("bar").toObject().value("id").toString(), QString("omabar16"));
+    QCOMPARE(saved.value("bar").toObject().value("id").toString(), QString("omacraft.bar"));
     QCOMPARE(bar.currentTheme(), QString("pills"));
     QVERIFY(bar.canUndo());
     QVERIFY(bar.edited());
@@ -701,7 +721,7 @@ var LAYOUTS = [{ id: "rail", label: "Rail", anchor: "omarchy.clock", position: "
   layout: { left: [{ id: "omarchy.menu" }], center: [{ id: "omarchy.clock", format: "HH:mm" }], right: [] } }]
 )");
     const QString shell = home.path() + "/.config/omarchy/shell.json";
-    writeFile(shell, R"({"bar":{"id":"omabar16","layout":{"left":[],"center":[],
+    writeFile(shell, R"({"bar":{"id":"omacraft.bar","layout":{"left":[],"center":[],
         "right":[{"id":"omarchy.clock","format":"dddd"},{"id":"omacraft.folders","name":"Apps"}]}}})");
     Bar bar([plugin] { return plugin; }, {}, home.path(), false);
     bar.applyLayout("rail");
@@ -723,11 +743,11 @@ var LAYOUTS = [{ id: "all", label: "All", anchor: "omarchy.clock",
   layout: { left: [{ id: "omarchy.menu" }], center: [{ id: "omarchy.clock" }], right: [{ id: "omarchy.audio" }] } }]
 )");
     const QString shell = home.path() + "/.config/omarchy/shell.json";
-    writeFile(shell, R"({"bar":{"id":"omabar16","centerAnchor":"omarchy.clock","layout":{"left":[{"id":"omarchy.menu","icon":"X"}],
+    writeFile(shell, R"({"bar":{"id":"omacraft.bar","centerAnchor":"omarchy.clock","layout":{"left":[{"id":"omarchy.menu","icon":"X"}],
         "center":[{"id":"omarchy.clock","format":"HH:mm"}],"right":[{"id":"omarchy.audio"},{"id":"omarchy.network"}]}}})");
     Bar bar([plugin] { return plugin; }, {}, home.path(), false);
 
-    // Hidden: off the bar omabar16 draws, settings kept beside it.
+    // Hidden: off the bar omacraft.bar draws, settings kept beside it.
     bar.hideWidget("left", 0);
     bar.hideWidget("center", 0);
     QCOMPARE(bar.layout().value("left").toList().size(), 0);
@@ -918,7 +938,7 @@ void OmacraftTests::barThemesSaveImportAndSanitize()
     QTemporaryDir home;
     const QString plugin = home.path() + "/plugin";
     writeFile(plugin + "/data/Presets.js", "var THEMES = [{ id: \"a\", label: \"A\", style: {} }]\nvar LAYOUTS = []\n");
-    writeFile(home.path() + "/.config/omarchy/shell.json", R"({"bar":{"id":"omabar16","style":{"shape":"hex","gap":3}}})");
+    writeFile(home.path() + "/.config/omarchy/shell.json", R"({"bar":{"id":"omacraft.bar","style":{"shape":"hex","gap":3}}})");
     Bar bar([plugin] { return plugin; }, {}, home.path(), false);
     QVERIFY(bar.saveTheme("My Hex"));
     QCOMPARE(bar.themes().last().toMap().value("id").toString(), QString("user-my-hex"));
@@ -926,7 +946,7 @@ void OmacraftTests::barThemesSaveImportAndSanitize()
     bar.importThemes(R"([{"label":"Pasted","style":{"shape":"leaf"}}])");
     QCOMPARE(bar.themes().size(), 3);
     bar.exportTheme("");
-    QVERIFY(QFileInfo::exists(home.path() + "/.config/omarchy/omabar16/exports/my-bar.json"));
+    QVERIFY(QFileInfo::exists(home.path() + "/.config/omarchy/omacraft.bar/exports/my-bar.json"));
     bar.deleteTheme("user-my-hex");
     QCOMPARE(bar.themes().size(), 2);
 }
@@ -1406,7 +1426,7 @@ void OmacraftTests::barUnderlineTextReadsOnTheBar()
 {
     const QHash<QString, QString> theme{{"background", "#1a1b26"}, {"foreground", "#c0caf5"}};
     auto bar = [](const QJsonObject &style, bool transparent = false) {
-        return QJsonObject{{"id", "omabar16"}, {"style", style}, {"transparent", transparent}};
+        return QJsonObject{{"id", "omacraft.bar"}, {"style", style}, {"transparent", transparent}};
     };
     // A theme's dark segment ink on its own dark bar: moved to read there.
     const QJsonObject dark{{"shape", "underline"}, {"bg", "#16161e"}, {"fg", "#16161e"}};
@@ -2445,7 +2465,7 @@ void OmacraftTests::marketPageOpensACard() {
 }
 
 void OmacraftTests::popupCardTakesEveryEffect() {
-    const QString card = QFINDTESTDATA("../plugins/rofioma/HydeCard.qml");
+    const QString card = QFINDTESTDATA("../plugins/omacraft.rofioma/HydeCard.qml");
     QVERIFY(!card.isEmpty());
     QQmlEngine engine;
     QQmlComponent component(&engine, QUrl::fromLocalFile(card));
@@ -2461,7 +2481,7 @@ void OmacraftTests::popupCardTakesEveryEffect() {
         const qreal scale = object->property("scale").toReal();
         QVERIFY2(scale >= 1 && scale < 1.2, qPrintable(style.toMap().value("id").toString()));
     }
-    const QString fx = QFINDTESTDATA("../plugins/rofioma/RofiFx.js");
+    const QString fx = QFINDTESTDATA("../plugins/omacraft.rofioma/RofiFx.js");
     QQmlComponent runner(&engine);
     runner.setData("import QtQuick\nimport '" + QUrl::fromLocalFile(fx).toString().toUtf8() + "' as Fx\nQtObject {\n"
                    "  function at(s, c, i) { return Fx.enter(s, c, i, 6, 100, 3) }\n}", QUrl::fromLocalFile(QDir::tempPath() + "/t.qml"));
@@ -2945,4 +2965,37 @@ void OmacraftTests::titleFontPickerOnlyChangesTheTitle()
     QVERIFY(reel.customFont());
     // The boot splash's own design is left as it was.
     QCOMPARE(omascii.config(), bootBefore);
+}
+
+void OmacraftTests::barMigrationRewritesShellJsonOnce()
+{
+    QTemporaryDir home, code;
+    const QString omarchy = home.path() + "/.config/omarchy";
+    const QString bar = code.path() + "/omacraft.bar";
+    writeManifest(bar, "omacraft.bar");
+    writeFile(omarchy + "/shell.json", "{\n  \"bar\": {\n    \"id\": \"omabar16\",\n    \"size\": 30\n  }\n}\n");
+    writeFile(omarchy + "/omabar16/themes.json", "{\"themes\": []}");
+    // The old bar installed as a real folder, as a hand install leaves it.
+    writeManifest(omarchy + "/plugins/omabar16", "omabar16");
+
+    // Without the new bar's code nothing moves: the bar must keep working.
+    QVERIFY(!BarMigration::run(home.path(), code.path() + "/missing"));
+    QCOMPARE(readJson(omarchy + "/shell.json").value("bar").toObject().value("id").toString(), QString("omabar16"));
+
+    QVERIFY(BarMigration::run(home.path(), bar));
+    const auto shell = readJson(omarchy + "/shell.json");
+    QCOMPARE(shell.value("bar").toObject().value("id").toString(), QString("omacraft.bar"));
+    QCOMPARE(shell.value("bar").toObject().value("size").toInt(), 30);
+    QVERIFY(QFileInfo::exists(omarchy + "/shell.json.bak.omacraft-bar"));
+    QCOMPARE(QFileInfo(omarchy + "/plugins/omacraft.bar").symLinkTarget(), bar);
+    // The old folder is set aside, not deleted.
+    QVERIFY(!QFileInfo::exists(omarchy + "/plugins/omabar16"));
+    QVERIFY(QFileInfo::exists(home.path() + "/.local/share/omacraft/stash/omabar16/manifest.json"));
+    QVERIFY(QFileInfo::exists(omarchy + "/omacraft.bar/themes.json"));
+    QVERIFY(QFileInfo(omarchy + "/omabar16").isSymLink());
+    QVERIFY(QFileInfo::exists(omarchy + "/omabar16/themes.json"));
+
+    QVERIFY(!BarMigration::run(home.path(), bar));
+    QTemporaryDir fresh;
+    QVERIFY(!BarMigration::run(fresh.path(), bar));
 }

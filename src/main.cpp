@@ -48,6 +48,7 @@
 #include "rofioma.h"
 #include "screensaver.h"
 #include "plugins.h"
+#include "barmigration.h"
 #include "portalfilepicker.h"
 #include "syntaxhighlighter.h"
 #include "folders.h"
@@ -343,11 +344,17 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle("Material");
 
     Theme theme;
+    // omabar16 is omacraft.bar now: move this user's bar across once, before
+    // Plugins reads shell.json.
+    {
+        Plugins probe(QDir::homePath(), false);
+        BarMigration::run(QDir::homePath(), probe.sourcePath("omacraft.bar"));
+    }
     Plugins plugins;
     Animations animations([&plugins] { return plugins.pluginDir("omacraft.animations"); });
     AgentDock dock([&plugins] { return plugins.pluginDir("omacraft.agentdock"); },
                    [&plugins] { return plugins.isEnabled("omacraft.agentdock"); });
-    Bar bar([&plugins] { return plugins.pluginDir("omabar16"); }, [&plugins] { return plugins.pluginDir("omacraft.studio"); });
+    Bar bar([&plugins] { return plugins.pluginDir("omacraft.bar"); }, [&plugins] { return plugins.pluginDir("omacraft.studio"); });
     Launcher launcher([&plugins] { return plugins.pluginDir("omacraft.studio"); });
     Burn burn([&plugins] { return plugins.pluginDir("omacraft.burn"); });
     Omascii omascii([&plugins] { return plugins.pluginDir("omacraft.omascii"); });
