@@ -90,6 +90,7 @@ std::optional<FwDrop> parseKernelDrop(const QString &line);
 class ScanDetector {
 public:
     std::optional<Alert> add(const FwDrop &drop, const QDateTime &now);
+    int tracked() const { return int(m_seen.size() + m_reported.size()); }
 
 private:
     QHash<QString, QList<QPair<QDateTime, int>>> m_seen;
@@ -103,6 +104,7 @@ class AlertGate {
 public:
     bool allow(const Alert &alert, const QDateTime &now);
     int takeSuppressed();
+    int tracked() const { return int(m_lastByKey.size()); }
 
 private:
     QHash<QString, QDateTime> m_lastByKey;

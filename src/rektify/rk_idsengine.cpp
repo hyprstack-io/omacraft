@@ -296,6 +296,13 @@ std::optional<FwDrop> parseKernelDrop(const QString &line) {
 }
 
 std::optional<Alert> ScanDetector::add(const FwDrop &drop, const QDateTime &now) {
+    // Forget addresses that went quiet: a minute for counting, ten for "reported".
+    if (m_seen.size() > 100) {
+        for (auto it = m_seen.begin(); it != m_seen.end();)
+            it = it->isEmpty() || it->last().first.secsTo(now) > 60 ? m_seen.erase(it) : std::next(it);
+        for (auto it = m_reported.begin(); it != m_reported.end();)
+            it = it->secsTo(now) >= 600 ? m_reported.erase(it) : std::next(it);
+    }
     auto &seen = m_seen[drop.src];
     seen.append({now, drop.dport});
     while (!seen.isEmpty() && seen.first().first.secsTo(now) > 60)
@@ -321,6 +328,9 @@ std::optional<Alert> ScanDetector::add(const FwDrop &drop, const QDateTime &now)
 }
 
 bool AlertGate::allow(const Alert &alert, const QDateTime &now) {
+    if (m_lastByKey.size() > 100)
+        for (auto it = m_lastByKey.begin(); it != m_lastByKey.end();)
+            it = it->secsTo(now) >= 600 ? m_lastByKey.erase(it) : std::next(it);
     const QDateTime last = m_lastByKey.value(alert.key);
     if (last.isValid() && last.secsTo(now) < 600)
         return false;

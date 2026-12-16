@@ -101,7 +101,7 @@ void Ids::refresh() {
             const auto o = QJsonDocument::fromJson(state.readAll()).object();
             const qint64 pid = o.value("pid").toInteger();
             QFile comm(QString("/proc/%1/comm").arg(pid));
-            m_watchActive = pid > 0 && comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "omacraft"
+            m_watchActive = pid > 0 && pid != QCoreApplication::applicationPid() && comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "omacraft"
                             && QDateTime::fromString(o.value("lastTick").toString(), Qt::ISODate)
                                        .secsTo(QDateTime::currentDateTimeUtc()) < 30;
         }
@@ -189,7 +189,9 @@ void Ids::setMonitoring(bool on) {
         if (state.open(QIODevice::ReadOnly)) {
             const qint64 pid = QJsonDocument::fromJson(state.readAll()).object().value("pid").toInteger();
             QFile comm(QString("/proc/%1/comm").arg(pid));
-            if (pid > 0 && comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "omacraft")
+            // Never this window: it is an "omacraft" process too.
+            if (pid > 0 && pid != QCoreApplication::applicationPid() && comm.open(QIODevice::ReadOnly)
+                && comm.readAll().trimmed() == "omacraft")
                 QProcess::execute("kill", {QString::number(pid)});
         }
         setMessage({});

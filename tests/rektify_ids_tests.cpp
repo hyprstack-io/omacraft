@@ -180,6 +180,23 @@ private slots:
         QVERIFY(severityRank("medium") > severityRank("low"));
     }
 
+    void detectorsForgetOldSources() {
+        // Drops from thousands of (spoofed) addresses mustn't grow memory forever.
+        ScanDetector scans;
+        AlertGate gate;
+        for (int i = 0; i < 5000; ++i) {
+            FwDrop d;
+            d.src = QString("10.%1.%2.1").arg(i / 250).arg(i % 250);
+            d.dport = 22;
+            scans.add(d, t0.addSecs(i));
+            Alert a;
+            a.key = "k" + QString::number(i);
+            gate.allow(a, t0.addSecs(i * 60));
+        }
+        QVERIFY2(scans.tracked() < 200, qPrintable(QString::number(scans.tracked())));
+        QVERIFY2(gate.tracked() < 200, qPrintable(QString::number(gate.tracked())));
+    }
+
     void watcherLogsAndNotifies() {
         QTemporaryDir dir;
         Paths p = Paths::under(dir.path());
