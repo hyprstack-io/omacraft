@@ -5,7 +5,8 @@
 /tests/build/
 
 # Agent worktrees and scratch files
-/.claude/
+/.claude/*
+!/.claude/skills/
 *.patch
 /packaging/aur/*.tar.gz
 /packaging/aur/*/
