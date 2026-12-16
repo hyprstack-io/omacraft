@@ -50,6 +50,8 @@ struct DriverStatus {
     static QString defaultPath();
     static DriverStatus read(const QString &path = defaultPath());
     bool write(const QString &path = defaultPath()) const;
-    // Whether the pid is a live alienflare process.
+    // Whether the pid is a live lighting service: OmaCraft's, or an
+    // AlienFlare daemon left running from before.
     bool running() const;
+    static bool isLightingProcess(const QByteArray &comm);
 };

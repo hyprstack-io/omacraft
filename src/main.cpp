@@ -49,6 +49,7 @@
 #include "screensaver.h"
 #include "plugins.h"
 #include "barmigration.h"
+#include "driver.h"
 #include "portalfilepicker.h"
 #include "syntaxhighlighter.h"
 #include "folders.h"
@@ -90,6 +91,21 @@ int main(int argc, char *argv[]) {
     if (argc > 1 && (QString(argv[1]) == "--version" || QString(argv[1]) == "-V")) {
         QTextStream(stdout) << "omacraft " << OMACRAFT_VERSION << Qt::endl;
         return 0;
+    }
+
+    // `omacraft lights-daemon`: the keyboard lighting service
+    // (omacraft-lights.service). No window: it keeps the saved scene on the
+    // Alienware keys and follows the theme.
+    if (argc > 1 && QString(argv[1]) == "lights-daemon") {
+        QCoreApplication app(argc, argv);
+        app.setApplicationName("omacraft");
+        Driver driver;
+        QString error;
+        if (!driver.start(&error)) {
+            QTextStream(stderr) << error << Qt::endl;
+            return 1;
+        }
+        return app.exec();
     }
 
     // `omacraft omadamn [--no-anim] [--plain]`: the OmaDamn Dashboard, a

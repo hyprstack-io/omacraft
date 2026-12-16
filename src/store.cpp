@@ -103,5 +103,9 @@ bool DriverStatus::running() const {
     if (pid <= 0)
         return false;
     QFile comm(QString("/proc/%1/comm").arg(pid));
-    return comm.open(QIODevice::ReadOnly) && comm.readAll().trimmed() == "alienflare";
+    return comm.open(QIODevice::ReadOnly) && isLightingProcess(comm.readAll().trimmed());
+}
+
+bool DriverStatus::isLightingProcess(const QByteArray &comm) {
+    return comm == "omacraft" || comm == "alienflare";
 }

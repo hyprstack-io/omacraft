@@ -463,14 +463,11 @@ void Lights::runService(const QStringList &arguments, bool starting) {
     connect(process, &QProcess::finished, this, [this, process, starting](int code) {
         process->deleteLater();
         if (starting && code != 0) {
-            // No installed unit (a build run from the project): start the
+            // No installed unit (a build run from a checkout): start the
             // service from this binary instead, for this session.
-            const QString self = QCoreApplication::applicationFilePath();
-            const bool isAlienflare = QFileInfo(self).fileName() == "alienflare";
-            const QString program = isAlienflare ? self : QStandardPaths::findExecutable("alienflare");
-            if (program.isEmpty() || !QProcess::startDetached(program, {"--daemon"}))
-                setError("The lighting service didn't start: install AlienFlare (bin/install) so its "
-                         "alienflare.service is there.");
+            if (!QProcess::startDetached(QCoreApplication::applicationFilePath(), {"lights-daemon"}))
+                setError(QString("The lighting service didn't start: install OmaCraft (bin/install) so %1 "
+                                 "is there.").arg(kServiceUnit));
         }
         if (!starting) {
             // A service started by hand isn't systemd's to stop.
@@ -491,11 +488,14 @@ void Lights::runService(const QStringList &arguments, bool starting) {
 }
 
 void Lights::startDriver() {
-    runService({"--user", "enable", "--now", "alienflare.service"}, true);
+    // Only one program may write the keyboard: an AlienFlare service from
+    // before OmaCraft carried its own goes first, if there is one.
+    QProcess::startDetached("systemctl", {"--user", "disable", "--now", "alienflare.service"});
+    runService({"--user", "enable", "--now", kServiceUnit}, true);
 }
 
 void Lights::stopDriver() {
-    runService({"--user", "disable", "--now", "alienflare.service"}, false);
+    runService({"--user", "disable", "--now", kServiceUnit}, false);
 }
 
 void Lights::disableAlienfxThemeSync() {

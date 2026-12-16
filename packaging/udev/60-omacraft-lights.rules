@@ -1,0 +1,11 @@
+# OmaCraft Key Lights: let whoever is logged in at this seat write the Alienware x15's
+# lighting controllers, so the lighting service needs no sudo or daemon.
+#
+# TAG+="uaccess" asks systemd-logind for an ACL for the local seat's user; it
+# sets no mode and adds no group. The 60- prefix matters: the ACL is applied
+# from 73-seat-late.rules, which only sees tags set before it runs.
+
+# Per-key keyboard controller (Darfon)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="0d62", ATTRS{idProduct}=="babc", TAG+="uaccess"
+# AW-ELC chassis controller (lid logo, ring)
+SUBSYSTEM=="hidraw", ATTRS{idVendor}=="187c", ATTRS{idProduct}=="0550", TAG+="uaccess"

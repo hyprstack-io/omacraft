@@ -137,6 +137,8 @@ public:
     Q_INVOKABLE void redo();
     Q_INVOKABLE void dismissMessages();
 
+    // The user unit that runs `omacraft lights-daemon` at login.
+    static constexpr const char *kServiceUnit = "omacraft-lights.service";
     Q_INVOKABLE void startDriver();
     Q_INVOKABLE void stopDriver();
     Q_INVOKABLE void disableAlienfxThemeSync();

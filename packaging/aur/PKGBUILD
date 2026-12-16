@@ -26,7 +26,6 @@ optdepends=('omarchy: the Omarchy 4 shell every plugin runs in; plain Hyprland c
             "wtype: ROFIoma's pickers typing what is picked"
             'swaync: notifications styled in ROFIoma'
             'python-pyqt6-webengine: Dotfile Generator popped out of OmaCraft into its own window'
-            'alienflare: the keyboard lights on Alienware laptops'
             'lynis: REKTify runs a full Lynis audit alongside its own checks'
             'arch-audit: REKTify lists installed packages with known vulnerabilities'
             'pacman-contrib: REKTify counts pending updates with checkupdates'

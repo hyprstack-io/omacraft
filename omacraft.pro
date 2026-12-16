@@ -56,6 +56,9 @@ HEADERS += \
     src/effects.h \
     src/layout.h \
     src/lights.h \
+    src/driver.h \
+    src/device.h \
+    src/chassis.h \
     src/palette.h \
     src/scene.h \
     src/screensaver.h \
@@ -100,6 +103,9 @@ SOURCES += \
     src/effects.cpp \
     src/layout.cpp \
     src/lights.cpp \
+    src/driver.cpp \
+    src/device.cpp \
+    src/chassis.cpp \
     src/palette.cpp \
     src/scene.cpp \
     src/screensaver.cpp \

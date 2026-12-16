@@ -54,6 +54,16 @@ class LightsTests : public QObject {
     Q_OBJECT
 
 private slots:
+    void lightingServiceIsOmacrafts()
+    {
+        // OmaCraft runs the lighting service itself (omacraft lights-daemon);
+        // an AlienFlare daemon still running from before counts as running too.
+        QCOMPARE(QString(Lights::kServiceUnit), QString("omacraft-lights.service"));
+        QVERIFY(DriverStatus::isLightingProcess("omacraft"));
+        QVERIFY(DriverStatus::isLightingProcess("alienflare"));
+        QVERIFY(!DriverStatus::isLightingProcess("bash"));
+    }
+
     // --- the keyboard ---
 
     void layoutMatchesTheConfirmedKeymap() {

@@ -120,7 +120,7 @@ install them or say what's missing:
 | The animated boot splash intros | `ttfx` (Omarchy repo) |
 | The boot screen | `plymouth` |
 | The matugen, pywal and flavours wallpaper schemes | `matugen`; `python-pywal16` and `flavours` (AUR) |
-| Alienware keyboard lights | AlienFlare (`alienflare` and its service) |
+| Alienware keyboard lights | nothing extra: `omacraft-lights.service` (`omacraft lights-daemon`) and a udev rule giving the logged-in user the lighting controllers come with OmaCraft |
 | Dotfile Generator popped out into its own window | `python-pyqt6-webengine` |
 | ROFIoma | `rofi`, `wl-clipboard`, `wtype`, `swaync` |
 
