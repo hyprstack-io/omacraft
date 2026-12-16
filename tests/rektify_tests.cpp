@@ -117,6 +117,11 @@ void OmacraftTests::rektifyLivesInOmacraft() {
     QVERIFY(QFile::exists(root + "/packaging/helpers/rektify/scanner/server.cjs"));
     QVERIFY(QFileInfo(root + "/bin/omacraft-wazuh").isExecutable());
     QVERIFY(!QFile::exists(root + "/bin/sync-rektify"));
+    // A build run from a checkout uses the checkout's helper; an installed
+    // OmaCraft (under /usr) never looks outside /usr/lib/omacraft.
+    QCOMPARE(RektifyHost::checkoutLibDir(root + "/build"), QDir::cleanPath(root + "/packaging/helpers/rektify"));
+    QVERIFY(RektifyHost::checkoutLibDir("/usr/bin").isEmpty());
+    QVERIFY(RektifyHost::checkoutLibDir(QDir::tempPath() + "/no-such-checkout/build").isEmpty());
     for (const auto &info : QDir(root + "/src/rektify").entryInfoList(QDir::Files)) {
         QFile f(info.filePath());
         QVERIFY(f.open(QIODevice::ReadOnly));

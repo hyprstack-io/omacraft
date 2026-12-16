@@ -8,6 +8,7 @@
 
 class Backend;
 class Hub;
+class Ids;
 class Isolation;
 class Network;
 class PortScanner;
@@ -45,6 +46,10 @@ public:
     ~RektifyHost() override;
 
     static constexpr const char *kLibDir = "/usr/lib/omacraft/rektify";
+    // For a build run from a checkout (appDir not under /usr): the checkout's
+    // packaging/helpers/rektify, if it is there; otherwise empty. Used only
+    // when kLibDir isn't installed.
+    static QString checkoutLibDir(const QString &appDir);
     // Where OmaCraft installs REKTify's helper and checks. Tests point it
     // at a fake; OmaCraft always uses the package's, under REKTify's policy.
     static void setLibDirForTests(const QString &dir);
@@ -84,6 +89,7 @@ private:
     std::unique_ptr<Network> m_network;
     std::unique_ptr<PortScanner> m_scanner;
     std::unique_ptr<Isolation> m_isolation;
+    std::unique_ptr<Ids> m_ids;
     // Last, so it goes first: it points at the objects above.
     std::unique_ptr<SecurityReport> m_report;
     QPointer<QQmlContext> m_context;

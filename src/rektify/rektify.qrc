@@ -12,6 +12,7 @@
         <file>HelpOverlay.qml</file>
         <file>HubDetail.qml</file>
         <file>IsolationView.qml</file>
+        <file>IdsView.qml</file>
         <file>LinksPane.qml</file>
         <file>LogDialog.qml</file>
         <file>LynisPane.qml</file>

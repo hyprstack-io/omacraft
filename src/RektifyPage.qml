@@ -21,14 +21,20 @@ Item {
     readonly property bool capturesKeys: host.view !== null
     readonly property var views: ["report", "checklist", "findings", "lynis", "links", "network"]
 
-    // `omacraft rektify links` opens on that tab.
+    // `omacraft rektify links` opens on that tab; a Network tab
+    // (`omacraft rektify ids`) opens Network on it.
+    readonly property var netSections: ["traffic", "ports", "scan", "firewall", "rules", "isolation", "ids"]
     Connections {
         target: host
         function onViewChanged() {
             if (!host.view)
                 return;
-            if (page.views.indexOf(startTab) >= 0)
+            if (page.views.indexOf(startTab) >= 0) {
                 host.view.view = startTab;
+            } else if (page.netSections.indexOf(startTab) >= 0) {
+                host.view.view = "network";
+                host.view.netSection = startTab;
+            }
             // REKTify Setup has no sidebar entry: its button sits beside Audit.
             host.view.setupLabel = "Setup";
         }
@@ -91,7 +97,7 @@ Item {
             Label {
                 id: installCmd
                 anchors.centerIn: parent
-                text: "yay -S rektify"
+                text: "bin/install    (or: yay -S omacraft)"
                 color: theme.text
                 font.family: "JetBrains Mono"
                 font.pixelSize: 14

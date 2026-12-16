@@ -78,6 +78,9 @@ done)
 # Key Lights: the lighting service and the seat ACL for the Alienware
 # lighting controllers (no group, no mode: logind grants the logged-in user).
 install -Dm644 packaging/systemd/omacraft-lights.service "$dest/usr/lib/systemd/user/omacraft-lights.service"
+install -Dm644 packaging/systemd/omacraft-rektify-watch.service "$dest/usr/lib/systemd/user/omacraft-rektify-watch.service"
+# REKTify's IDS: Suricata as a system service, started only by ids-enable.
+install -Dm644 packaging/systemd/omacraft-ids.service "$dest/usr/lib/systemd/system/omacraft-ids.service"
 install -Dm644 packaging/udev/60-omacraft-lights.rules "$dest/usr/lib/udev/rules.d/60-omacraft-lights.rules"
 
 # The HyprStack boot animation, which Boot Splash can make the boot screen.

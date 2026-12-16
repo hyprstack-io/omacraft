@@ -266,6 +266,13 @@ void Backend::finished(int exitCode, QProcess::ExitStatus status) {
                    : ok ? QString() : QString("The capture stopped with an error (exit %1); see the log.").arg(exitCode),
                    !ok);
         emit captureFinished(ok);
+    } else if (activity == "task") {
+        const bool ok = exitCode == 0;
+        if (!ok)
+            setMessage(QString("That didn't work (exit %1), and what it changed was put back; see the log.").arg(exitCode), true);
+        else
+            setMessage({}, false);
+        emit operationFinished("task-" + m_task, ok);
     } else if (activity == "listeners" || activity == "firewall") {
         if (exitCode != 0)
             setMessage(QString("Reading the %1 failed (exit %2); see the log.")
@@ -381,7 +388,8 @@ void Backend::updateRkhunterBaseline() {
 }
 
 void Backend::installTool(const QString &name) {
-    if (name != "tcpdump" && name != "nmap")
+    static const QStringList tools{"tcpdump", "nmap", "tor", "torsocks", "proxychains-ng", "nyx", "torbrowser-launcher"};
+    if (!tools.contains(name))
         return;
     m_installing = name;
     start("install", {"install-tool", name}, true);
@@ -398,6 +406,28 @@ void Backend::capturePackets(const QString &iface, const QString &preset, int se
         || !QList<int>{10, 30, 60, 120}.contains(seconds))
         return;
     start("capture", {"capture", iface, preset, QString::number(seconds)}, true);
+}
+
+bool Backend::systemTaskAllowed(const QString &verb, const QString &arg) {
+    static const QRegularExpression ifaceRe("^[A-Za-z0-9][A-Za-z0-9._-]{0,14}$");
+    if (verb == "ids-enable")
+        return ifaceRe.match(arg).hasMatch() && arg != "lo";
+    if (verb == "ids-disable" || verb == "ids-update-rules" || verb == "tor-disable")
+        return arg.isEmpty();
+    if (verb == "tor-enable")
+        return arg == "client";
+    if (verb == "mac-random")
+        return QStringList{"stable", "random", "off"}.contains(arg);
+    if (verb == "undo")
+        return QStringList{"ids", "tor", "mac"}.contains(arg);
+    return false;
+}
+
+void Backend::systemTask(const QString &verb, const QString &arg) {
+    if (!systemTaskAllowed(verb, arg))
+        return;
+    m_task = verb;
+    start("task", arg.isEmpty() ? QStringList{verb} : QStringList{verb, arg}, true);
 }
 
 void Backend::auditFirewall() {

@@ -1,0 +1,41 @@
+# Suricata with REKTify's settings, on the interface chosen in
+# REKTify → Network → IDS (rektify-helper ids-enable writes ids.env).
+[Unit]
+Description=OmaCraft network intrusion detection (Suricata)
+Documentation=file:///usr/share/doc/omacraft/README.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/etc/omacraft/ids.env
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/omacraft/ids.env
+ExecStartPre=/usr/lib/omacraft/rektify/rektify-helper ids-prestart
+ExecStart=/usr/bin/suricata -c /usr/lib/omacraft/rektify/ids/suricata.yaml --af-packet=${IDS_IFACE} -l /var/log/omacraft-ids --pidfile /run/omacraft-ids/suricata.pid
+ExecReload=/bin/kill -USR2 $MAINPID
+Restart=on-failure
+RestartSec=10
+RuntimeDirectory=omacraft-ids
+# Capture needs raw sockets and promiscuous mode; nothing else.
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_SYS_NICE CAP_IPC_LOCK CAP_CHOWN CAP_FOWNER CAP_DAC_OVERRIDE
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=no
+SystemCallArchitectures=native
+ReadWritePaths=/var/log/omacraft-ids
+ReadOnlyPaths=/var/lib/suricata
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

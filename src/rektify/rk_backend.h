@@ -87,6 +87,12 @@ public:
     Q_INVOKABLE void listListeners();
     Q_INVOKABLE void capturePackets(const QString &iface, const QString &preset, int seconds);
     Q_INVOKABLE void auditFirewall();
+    // A root task from the Network tab: the IDS, Tor, MAC randomization or
+    // undoing one of them. verb and arg must be one of the fixed pairs in
+    // systemTaskAllowed(); the helper checks them again. Ends with
+    // operationFinished("task-" + verb, ok).
+    Q_INVOKABLE void systemTask(const QString &verb, const QString &arg);
+    static bool systemTaskAllowed(const QString &verb, const QString &arg);
     // Saves text the user generated (rules, profiles) where they pick.
     Q_INVOKABLE void saveText(const QString &suggestedName, const QString &content);
     Q_INVOKABLE void cancel();
@@ -136,6 +142,7 @@ private:
     HelperStream m_stream;
     FindingsModel m_findings;
 
+    QString m_task;
     QString m_activity;
     bool m_runPrivileged = false;
     QString m_statusText;

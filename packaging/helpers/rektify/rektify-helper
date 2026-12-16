@@ -27,10 +27,10 @@
 #   rektify-helper firewall          dump the firewall (nft, iptables, ufw,
 #                                    firewalld) and DNS resolver settings
 #   rektify-helper ids-enable IFACE  run Suricata on one interface as
-#                                    rektify-ids.service (fetches rules first)
-#   rektify-helper ids-disable       stop and disable rektify-ids.service
+#                                    omacraft-ids.service (fetches rules first)
+#   rektify-helper ids-disable       stop and disable omacraft-ids.service
 #   rektify-helper ids-update-rules  refresh Suricata's rules (suricata-update)
-#   rektify-helper ids-prestart      run by rektify-ids.service as root before
+#   rektify-helper ids-prestart      run by omacraft-ids.service as root before
 #                                    Suricata: makes the alert log readable to
 #                                    the person who turned it on, and nobody else
 #   rektify-helper tor-enable PRESET write REKTify's Tor client settings and
@@ -366,8 +366,8 @@ cmd_firewall() {
 # $BACKUPS/TASK-NAME/<stamp>), so `undo NAME` puts every file back. Config
 # text is fixed here, picked by a preset name: the GUI never supplies any.
 
-IDS_ENV=/etc/rektify/ids.env
-IDS_LOG=/var/log/rektify-ids
+IDS_ENV=/etc/omacraft/ids.env
+IDS_LOG=/var/log/omacraft-ids
 IDS_CONF=$HERE/ids/suricata.yaml
 IDS_RULES=/var/lib/suricata/rules/suricata.rules
 
@@ -407,8 +407,8 @@ cmd_ids_enable() {
     valid_iface "$iface" || die "Not a network interface REKTify can watch: $iface"
     [ "$REKTIFY_ROOT" = 1 ] || die "Turning on Suricata needs administrator rights."
     command -v suricata >/dev/null || die "Suricata isn't installed."
-    [ -f "$IDS_CONF" ] || die "REKTify's Suricata settings are missing ($IDS_CONF); reinstall the rektify package."
-    unit_known rektify-ids.service || die "rektify-ids.service is missing; reinstall the rektify package."
+    [ -f "$IDS_CONF" ] || die "REKTify's Suricata settings are missing ($IDS_CONF); reinstall OmaCraft."
+    unit_known omacraft-ids.service || die "omacraft-ids.service is missing; reinstall OmaCraft."
     group=$(id -gn "$REKTIFY_USER" 2>/dev/null)
     [[ $group =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || die "Couldn't tell which group may read the alerts."
     echo "@@REKTIFY 1 root=1 total=0"
@@ -424,12 +424,12 @@ cmd_ids_enable() {
     echo "| Testing the configuration (suricata -T)…"
     suricata -T -c "$IDS_CONF" -l "$(mktemp -d)" 2>&1 < /dev/null | tail -n 20 | sed 's/^/| /'
     [ "${PIPESTATUS[0]}" = 0 ] || abort_task "Suricata rejected the configuration." ids-enable
-    systemctl enable rektify-ids.service 2>&1 | sed 's/^/| /'
-    systemctl restart rektify-ids.service 2>&1 | sed 's/^/| /'
+    systemctl enable omacraft-ids.service 2>&1 | sed 's/^/| /'
+    systemctl restart omacraft-ids.service 2>&1 | sed 's/^/| /'
     sleep 3
-    if ! systemctl is-active -q rektify-ids.service; then
-        journalctl -u rektify-ids.service -n 15 --no-pager -o cat 2>&1 | sed 's/^/| /'
-        systemctl disable rektify-ids.service 2>&1 | sed 's/^/| /'
+    if ! systemctl is-active -q omacraft-ids.service; then
+        journalctl -u omacraft-ids.service -n 15 --no-pager -o cat 2>&1 | sed 's/^/| /'
+        systemctl disable omacraft-ids.service 2>&1 | sed 's/^/| /'
         abort_task "Suricata didn't stay running." ids-enable
     fi
     echo "| Suricata is watching $iface. Alerts go to $IDS_LOG/eve.json, readable by $group."
@@ -440,7 +440,7 @@ cmd_ids_enable() {
 cmd_ids_disable() {
     [ "$REKTIFY_ROOT" = 1 ] || die "Turning off Suricata needs administrator rights."
     echo "@@REKTIFY 1 root=1 total=0"
-    systemctl disable --now rektify-ids.service 2>&1 | sed 's/^/| /'
+    systemctl disable --now omacraft-ids.service 2>&1 | sed 's/^/| /'
     echo "| Suricata is off. Its alert log stays in $IDS_LOG."
     echo "@@TASK ids-disable 0"
     echo "@@DONE"
@@ -452,7 +452,7 @@ cmd_ids_update_rules() {
     echo "@@REKTIFY 1 root=1 total=0"
     if ids_update_rules; then
         # USR2 makes a running Suricata reload its rules without a restart.
-        systemctl is-active -q rektify-ids.service && systemctl reload rektify-ids.service 2>&1 | sed 's/^/| /'
+        systemctl is-active -q omacraft-ids.service && systemctl reload omacraft-ids.service 2>&1 | sed 's/^/| /'
         echo "| $(grep -c '^alert' "$IDS_RULES") rules loaded."
         echo "@@TASK ids-update-rules 0"
     else
@@ -463,7 +463,7 @@ cmd_ids_update_rules() {
 
 # Run by systemd, not pkexec: it reads only the file ids-enable wrote.
 cmd_ids_prestart() {
-    [ "$REKTIFY_ROOT" = 1 ] || die "ids-prestart runs as root, from rektify-ids.service."
+    [ "$REKTIFY_ROOT" = 1 ] || die "ids-prestart runs as root, from omacraft-ids.service."
     local group
     group=$(sed -n 's/^IDS_GROUP=//p' "$IDS_ENV" 2>/dev/null | head -n 1)
     [[ $group =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && getent group "$group" >/dev/null || group=root
@@ -615,7 +615,7 @@ cmd_undo() {
     [ -n "$latest" ] || die "REKTify hasn't changed anything for $name."
     echo "@@REKTIFY 1 root=1 total=0"
     case $name in
-        ids) systemctl disable --now rektify-ids.service 2>&1 | sed 's/^/| /' ;;
+        ids) systemctl disable --now omacraft-ids.service 2>&1 | sed 's/^/| /' ;;
     esac
     restore_backup "$BACKUPS/TASK-$name/$latest" | sed 's/^/| /'
     mkdir -p "$STATE/reverted/TASK-$name"

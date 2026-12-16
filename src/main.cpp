@@ -50,6 +50,7 @@
 #include "plugins.h"
 #include "barmigration.h"
 #include "driver.h"
+#include "rektify/rk_idsengine.h"
 #include "portalfilepicker.h"
 #include "syntaxhighlighter.h"
 #include "folders.h"
@@ -105,6 +106,17 @@ int main(int argc, char *argv[]) {
             QTextStream(stderr) << error << Qt::endl;
             return 1;
         }
+        return app.exec();
+    }
+
+    // `omacraft rektify-watch`: REKTify's network watch
+    // (omacraft-rektify-watch.service). No window: it reads Suricata's alerts
+    // and runs the sentinel, and shows what matters as notifications.
+    if (argc > 1 && QString(argv[1]) == "rektify-watch") {
+        QCoreApplication app(argc, argv);
+        app.setApplicationName("omacraft");
+        IdsEngine::Watch watch(IdsEngine::Paths::defaults(), IdsEngine::notifyDesktop);
+        watch.start();
         return app.exec();
     }
 

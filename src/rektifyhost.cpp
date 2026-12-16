@@ -1,5 +1,7 @@
 #include "rektifyhost.h"
 
+#include <QCoreApplication>
+
 #include <QDir>
 #include <QFileInfo>
 #include <QQmlComponent>
@@ -10,6 +12,7 @@
 
 #include "rektify/rk_backend.h"
 #include "rektify/rk_hub.h"
+#include "rektify/rk_ids.h"
 #include "rektify/rk_isolation.h"
 #include "rektify/rk_network.h"
 #include "rektify/rk_portalfilepicker.h"
@@ -59,7 +62,22 @@ RektifyHost::~RektifyHost() {
 
 void RektifyHost::setLibDirForTests(const QString &dir) { g_libDirForTests = dir; }
 
-QString RektifyHost::libDir() const { return g_libDirForTests.isEmpty() ? QString(kLibDir) : g_libDirForTests; }
+QString RektifyHost::checkoutLibDir(const QString &appDir) {
+    const QString app = QDir::cleanPath(appDir);
+    if (app == "/usr" || app.startsWith("/usr/"))
+        return {};
+    const QString dir = QDir::cleanPath(app + "/../packaging/helpers/rektify");
+    return QFileInfo(dir + "/rektify-helper").isExecutable() ? dir : QString();
+}
+
+QString RektifyHost::libDir() const {
+    if (!g_libDirForTests.isEmpty())
+        return g_libDirForTests;
+    if (QFileInfo(QString(kLibDir) + "/rektify-helper").isExecutable())
+        return kLibDir;
+    const QString checkout = checkoutLibDir(QCoreApplication::applicationDirPath());
+    return checkout.isEmpty() ? QString(kLibDir) : checkout;
+}
 
 QString RektifyHost::missing() const {
     const QString dir = libDir();
@@ -121,6 +139,7 @@ void RektifyHost::build() {
     m_network = std::make_unique<Network>(m_backend.get());
     m_scanner = std::make_unique<PortScanner>();
     m_isolation = std::make_unique<Isolation>();
+    m_ids = std::make_unique<Ids>(m_backend.get(), dir);
     m_hub->setNetwork(m_network.get(), m_scanner.get());
     m_report = std::make_unique<SecurityReport>(m_backend.get(), m_hub.get(), m_network.get(), m_scanner.get(), m_picker.get());
 
@@ -131,6 +150,7 @@ void RektifyHost::build() {
     m_context->setContextProperty("network", m_network.get());
     m_context->setContextProperty("scanner", m_scanner.get());
     m_context->setContextProperty("isolation", m_isolation.get());
+    m_context->setContextProperty("ids", m_ids.get());
     m_context->setContextProperty("report", m_report.get());
 
     QQmlComponent component(engine, QUrl("qrc:/rektify/RektifyView.qml"));

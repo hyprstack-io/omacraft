@@ -1,0 +1,18 @@
+# REKTify's network watch: reads Suricata's alerts and runs OmaCraft's own
+# sentinel (ARP spoofing, new devices, new open ports, promiscuous cards,
+# DNS changes, port scans), and shows what matters as a notification.
+# Turned on and off from REKTify → Network → IDS.
+[Unit]
+Description=OmaCraft REKTify network watch
+Documentation=file:///usr/share/doc/omacraft/README.md
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/omacraft rektify-watch
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

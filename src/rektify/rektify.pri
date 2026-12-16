@@ -19,6 +19,8 @@ HEADERS += \
     $$PWD/rk_isolation.h \
     $$PWD/rk_securityreport.h \
     $$PWD/rk_filepicker.h \
+    $$PWD/rk_idsengine.h \
+    $$PWD/rk_ids.h \
 
 SOURCES += \
     $$PWD/rk_backend.cpp \
@@ -39,5 +41,7 @@ SOURCES += \
     $$PWD/rk_portscanner.cpp \
     $$PWD/rk_isolation.cpp \
     $$PWD/rk_securityreport.cpp \
+    $$PWD/rk_idsengine.cpp \
+    $$PWD/rk_ids.cpp \
 
 RESOURCES += $$PWD/rektify.qrc
